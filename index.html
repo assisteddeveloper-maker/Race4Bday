@@ -1,0 +1,4175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Birthday Racers: Tink, Burdy, Fo Fum &amp; Sparky!</title>
+    <!-- Playful, kid-friendly rounded font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 for 3D Graphics -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js for procedural sound effects (no external audio files needed) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* ==========================================================================
+           BASE STYLES & MOBILE TOUCH PROTECTION
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', 'Comic Sans MS', sans-serif;
+            background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 100%);
+            color: #ffffff;
+        }
+
+        /* Full-screen responsive 3D canvas */
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            cursor: grab;
+        }
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* UI Overlay layer */
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ==========================================================================
+           CHUNK-STYLE KID-FRIENDLY BUTTONS
+           ========================================================================== */
+        .toy-btn {
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            border: 4px solid #ffffff;
+            border-radius: 22px;
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 10px 20px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            font-size: 1rem;
+        }
+        .toy-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+        }
+        .toy-btn:active, .toy-btn.pressed {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-green { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); }
+        .btn-blue { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); }
+        .btn-orange { background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%); }
+        .btn-purple { background: linear-gradient(180deg, #c084fc 0%, #9333ea 100%); }
+        .btn-pink { background: linear-gradient(180deg, #f472b6 0%, #db2777 100%); }
+        .btn-yellow { background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%); color: #422006; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+        .btn-slate { background: linear-gradient(180deg, #64748b 0%, #334155 100%); }
+
+        /* ==========================================================================
+           GARAGE / CHARACTER SELECT OVERLAY
+           ========================================================================== */
+        #menu-screen {
+            justify-content: space-between;
+            align-items: center;
+            padding: clamp(10px, 2vw, 22px);
+        }
+
+        .menu-header {
+            text-align: center;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(8px);
+            border: 3px solid rgba(255, 255, 255, 0.75);
+            border-radius: 26px;
+            padding: 10px 22px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+            max-width: 96vw;
+        }
+
+        .menu-title {
+            margin: 0;
+            font-size: clamp(1.35rem, 3.6vw, 2.3rem);
+            letter-spacing: 0.5px;
+            background: linear-gradient(180deg, #fef08a 0%, #f97316 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
+        }
+
+        .menu-subtitle {
+            margin: 2px 0 0 0;
+            font-size: clamp(0.8rem, 1.8vw, 1rem);
+            color: #e0f2fe;
+        }
+
+        /* Bottom garage picker panel — leaves middle clear to see the 3D car & driver! */
+        .garage-dock {
+            width: 100%;
+            max-width: 960px;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(10px);
+            border: 3px solid rgba(255, 255, 255, 0.75);
+            border-radius: 28px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.35);
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .mode-tab {
+            flex: 1;
+            min-width: 150px;
+            max-width: 280px;
+            padding: 10px 14px;
+            font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+            opacity: 0.75;
+        }
+        .mode-tab.active {
+            opacity: 1;
+            transform: scale(1.03);
+            box-shadow: 0 0 0 4px #fde047, 0 6px 0 rgba(0,0,0,0.3);
+        }
+
+        .picker-rows {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            align-items: stretch;
+        }
+
+        .picker-group {
+            flex: 1;
+            min-width: 220px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .picker-label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #fde047;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .card-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .select-card {
+            flex: 1;
+            background: rgba(30, 41, 59, 0.85);
+            border: 3px solid rgba(255, 255, 255, 0.35);
+            border-radius: 18px;
+            padding: 8px 6px;
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            transition: all 0.15s ease;
+        }
+        .select-card .card-emoji {
+            font-size: clamp(1.5rem, 3vw, 2rem);
+            line-height: 1.1;
+        }
+        .select-card .card-name {
+            font-size: clamp(0.9rem, 2vw, 1.05rem);
+            font-weight: 700;
+        }
+        .select-card .card-desc {
+            font-size: 0.72rem;
+            color: #cbd5e1;
+            text-align: center;
+        }
+        .select-card.selected {
+            background: linear-gradient(180deg, #0ea5e9 0%, #2563eb 100%);
+            border-color: #fde047;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+            transform: translateY(-2px);
+        }
+
+        .start-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .start-bar-options {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .mini-pill {
+            padding: 7px 12px;
+            font-size: 0.85rem;
+            border-width: 3px;
+            border-radius: 16px;
+        }
+
+        .btn-go-giant {
+            font-size: clamp(1.2rem, 3vw, 1.6rem);
+            padding: 12px 34px;
+            border-radius: 26px;
+            animation: pulseGlow 1.8s infinite ease-in-out;
+        }
+
+        /* Simple 4-Year-Old Adventure Journey Strip */
+        .adventure-strip {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .stage-chip {
+            flex: 1;
+            min-width: 145px;
+            background: rgba(30, 41, 59, 0.85);
+            border: 3px solid rgba(255, 255, 255, 0.35);
+            border-radius: 18px;
+            padding: 8px 10px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+        .stage-chip.active-stage {
+            border-color: #fde047;
+            background: linear-gradient(180deg, rgba(14,165,233,0.85) 0%, rgba(37,99,235,0.85) 100%);
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+        }
+        .stage-chip .stage-icon { font-size: 1.5rem; line-height: 1.1; }
+        .stage-chip .stage-name { font-size: 0.92rem; font-weight: 700; color: #ffffff; }
+        .stage-chip .stage-sub { font-size: 0.72rem; color: #e2e8f0; }
+
+        .dad-corner-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 25;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            border-width: 2px;
+            border-radius: 14px;
+            opacity: 0.78;
+        }
+        .dad-corner-btn:hover { opacity: 1; }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 6px 0 #14532d, 0 0 16px rgba(74, 222, 128, 0.6); }
+            50% { box-shadow: 0 6px 0 #14532d, 0 0 30px rgba(250, 204, 21, 0.9); }
+        }
+
+        .drag-hint {
+            position: fixed;
+            top: 110px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.55);
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+            pointer-events: none;
+            z-index: 9;
+        }
+
+        /* ==========================================================================
+           IN-GAME HUD (TOP BAR & PROGRESS TRACKER)
+           ========================================================================== */
+        #hud-screen {
+            padding: clamp(8px, 1.5vw, 16px);
+        }
+
+        .hud-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .hud-cluster {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .hud-badge {
+            background: rgba(15, 23, 42, 0.72);
+            border: 3px solid rgba(255, 255, 255, 0.8);
+            border-radius: 18px;
+            padding: 6px 12px;
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Point A -> Point B Visual Progress Bar */
+        .progress-container {
+            flex: 1;
+            max-width: 440px;
+            min-width: 160px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 3px solid #ffffff;
+            border-radius: 22px;
+            padding: 8px 14px 10px 14px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        .progress-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: #fde047;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        .progress-track {
+            position: relative;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            overflow: visible;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #4ade80, #facc15, #f97316);
+            transition: width 0.1s linear;
+        }
+
+        .racer-pin {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.45rem;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6));
+            transition: left 0.1s linear;
+        }
+        #pin-rival {
+            z-index: 2;
+            opacity: 0.9;
+            font-size: 1.25rem;
+        }
+        .rival-pin-extra {
+            z-index: 2;
+            opacity: 0.92;
+            font-size: 1.25rem;
+        }
+        #pin-player {
+            z-index: 4;
+            font-size: 1.65rem;
+        }
+
+        /* Big Fun Floating Toast (e.g., "TURBO!", "ROAR!", "SMASH!", "3-2-1 GO!") */
+        #center-banner {
+            position: fixed;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            font-size: clamp(2.2rem, 7vw, 4.5rem);
+            font-weight: 700;
+            color: #fef08a;
+            text-shadow: 0 5px 0 #c2410c, 0 10px 25px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            text-align: center;
+            white-space: nowrap;
+            z-index: 20;
+        }
+        #center-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* ==========================================================================
+           TOUCH & DESKTOP BOTTOM CONTROLS
+           ========================================================================== */
+        .hud-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            gap: 10px;
+            padding-bottom: env(safe-area-inset-bottom, 4px);
+        }
+
+        .touch-pad-left, .touch-pad-right {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .touch-btn {
+            width: clamp(68px, 15vw, 96px);
+            height: clamp(68px, 15vw, 96px);
+            border-radius: 50%;
+            font-size: clamp(1.4rem, 4vw, 2.2rem);
+            padding: 0;
+            flex-direction: column;
+            gap: 0;
+            opacity: 0.92;
+        }
+        .touch-btn span.btn-sub {
+            font-size: 0.68rem;
+            line-height: 1;
+            margin-top: 2px;
+        }
+
+        .touch-btn-big {
+            width: clamp(82px, 18vw, 114px);
+            height: clamp(82px, 18vw, 114px);
+            font-size: clamp(1.5rem, 4.2vw, 2.3rem);
+        }
+
+        /* ==========================================================================
+           LANDSCAPE WEST & EAST FINGER-GAS ZONES (HOLD EITHER SIDE FOR GAS!)
+           ========================================================================== */
+        .gas-edge-zone {
+            position: fixed;
+            top: 84px;
+            bottom: 14px;
+            width: clamp(84px, 18vw, 165px);
+            z-index: 12;
+            border-radius: 28px;
+            border: 4px dashed rgba(74, 222, 128, 0.72);
+            background: linear-gradient(180deg, rgba(34, 197, 94, 0.22) 0%, rgba(22, 163, 74, 0.36) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            color: #ffffff;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+            font-weight: 700;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: background 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+        }
+        .gas-edge-zone .gas-icon {
+            font-size: clamp(1.7rem, 4.5vw, 2.5rem);
+            line-height: 1;
+        }
+        .gas-edge-zone .gas-label {
+            font-size: clamp(0.85rem, 2vw, 1.05rem);
+            letter-spacing: 0.5px;
+        }
+        .gas-edge-zone .gas-sub {
+            font-size: 0.7rem;
+            color: #dcfce7;
+            opacity: 0.92;
+            text-align: center;
+            padding: 0 6px;
+        }
+        .gas-edge-zone.pressed {
+            background: linear-gradient(180deg, rgba(74, 222, 128, 0.52) 0%, rgba(22, 163, 74, 0.68) 100%);
+            border-style: solid;
+            border-color: #fde047;
+            box-shadow: inset 0 0 26px rgba(250, 204, 21, 0.45), 0 0 18px rgba(74, 222, 128, 0.55);
+            transform: scale(0.98);
+        }
+        #gas-zone-west {
+            left: 10px;
+        }
+        #gas-zone-east {
+            right: 10px;
+        }
+
+        /* Mini Tilt Steering Visual Level */
+        .tilt-level-bar {
+            width: 110px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            position: relative;
+            margin: 4px auto 0 auto;
+        }
+        .tilt-level-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #4ade80;
+            border: 2px solid #ffffff;
+            transform: translate(-50%, -50%);
+            transition: left 0.05s linear;
+        }
+
+        /* Boost Meter Bar */
+        .boost-hud {
+            background: rgba(15, 23, 42, 0.72);
+            border: 3px solid #ffffff;
+            border-radius: 18px;
+            padding: 6px 12px;
+            min-width: 140px;
+            text-align: center;
+        }
+        .boost-bar-bg {
+            width: 100%;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .boost-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #facc15, #f97316, #ef4444);
+            border-radius: 999px;
+            transition: width 0.08s linear;
+        }
+
+        .controls-hint-bar {
+            background: rgba(15, 23, 42, 0.62);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 16px;
+            padding: 6px 14px;
+            font-size: 0.82rem;
+            color: #e2e8f0;
+            text-align: center;
+        }
+
+        /* ==========================================================================
+           VICTORY / BIRTHDAY CELEBRATION MODAL
+           ========================================================================== */
+        #victory-screen {
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, rgba(15,23,42,0.25) 0%, rgba(15,23,42,0.68) 100%);
+        }
+
+        .victory-card {
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border: 5px solid #fde047;
+            border-radius: 34px;
+            padding: clamp(18px, 4vw, 32px);
+            text-align: center;
+            max-width: 520px;
+            width: 92vw;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 40px rgba(250, 204, 21, 0.45);
+            animation: popIn 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .victory-bday {
+            font-size: clamp(1.1rem, 3vw, 1.5rem);
+            color: #f472b6;
+            font-weight: 700;
+            margin: 0 0 6px 0;
+        }
+
+        .victory-title {
+            font-size: clamp(1.8rem, 5.5vw, 3rem);
+            margin: 0 0 10px 0;
+            color: #fde047;
+            text-shadow: 0 4px 0 #b45309;
+        }
+
+        .victory-stats {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin: 14px 0 22px 0;
+            flex-wrap: wrap;
+        }
+
+        .stat-pill {
+            background: rgba(255, 255, 255, 0.14);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 18px;
+            padding: 8px 16px;
+            font-size: 1.05rem;
+        }
+
+        .victory-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* Controller connection indicator */
+        .gamepad-pill {
+            background: rgba(22, 163, 74, 0.88);
+            border-color: #bbf7d0;
+            color: #ffffff;
+        }
+
+        @media (max-width: 720px) {
+            .garage-dock { padding: 10px; gap: 8px; }
+            .picker-group { min-width: 140px; padding: 6px; }
+            .drag-hint { display: none; }
+            .controls-hint-bar { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Fullscreen 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Floating Action Toast ("3, 2, 1, GO!", "ROAR!", "TURBO!") -->
+    <div id="center-banner">GO!!</div>
+
+    <!-- ======================================================================
+         SCREEN 1: KID-FRIENDLY BIRTHDAY ADVENTURE TITLE (+ OPTIONAL DAD GARAGE)
+         ====================================================================== -->
+    <div id="menu-screen" class="ui-layer">
+        <!-- Discreet Dad Toggle so you can test/enable free-pick choices anytime -->
+        <button id="btn-dad-freepick" class="toy-btn btn-slate dad-corner-btn interactive" type="button" title="Toggle Free-Pick Garage Mode">
+            ⚙️ Dad: Free Pick
+        </button>
+
+        <div class="menu-header interactive">
+            <h1 id="title-heading" class="menu-title">🎂 HAPPY 4TH BIRTHDAY ADVENTURE! 🏁</h1>
+            <p id="title-sub" class="menu-subtitle">Race, Smash Monster Trucks &amp; Zoom Through the Canyon to the Party!</p>
+        </div>
+
+        <div class="drag-hint">🖱️ Drag to look around the 3D crew!</div>
+
+        <!-- DEFAULT KID-FRIENDLY FLOW DOCK (Zero confusing choices — just press PLAY!) -->
+        <div id="adventure-dock" class="garage-dock interactive">
+            <div class="adventure-strip">
+                <div class="stage-chip active-stage">
+                    <span class="stage-icon">🏎️🐶🐉</span>
+                    <span class="stage-name">1. Toyland Race</span>
+                    <span class="stage-sub">Tink &amp; Burdy Speedway!</span>
+                </div>
+                <div class="stage-chip">
+                    <span class="stage-icon">🔥🦖⚡</span>
+                    <span class="stage-name">2. Smash Arena</span>
+                    <span class="stage-sub">Fo Fum &amp; Sparky Crush!</span>
+                </div>
+                <div class="stage-chip">
+                    <span class="stage-icon">🏜️🎂🏁</span>
+                    <span class="stage-name">3. Canyon Party!</span>
+                    <span class="stage-sub">All 4 Racers Together!</span>
+                </div>
+            </div>
+
+            <div class="start-bar" style="justify-content:center;">
+                <div class="start-bar-options">
+                    <button id="btn-adv-autogas" class="toy-btn btn-purple mini-pill" type="button">
+                        🚀 Auto-Gas: OFF
+                    </button>
+                    <button id="btn-adv-tilt" class="toy-btn btn-blue mini-pill" type="button">
+                        📱 Tilt Turn: ON
+                    </button>
+                    <button id="btn-adv-sound" class="toy-btn btn-slate mini-pill" type="button">
+                        🔊 Sound: ON
+                    </button>
+                    <span id="adv-gamepad-badge" class="hud-badge gamepad-pill hidden">🎮 Xbox Ready!</span>
+                </div>
+
+                <button id="btn-start-adventure" class="toy-btn btn-green btn-go-giant" style="font-size:clamp(1.4rem,3.6vw,1.9rem); padding:15px 42px;" type="button">
+                    🏁 PLAY ADVENTURE! 🎂
+                </button>
+            </div>
+        </div>
+
+        <!-- FUTURE FREE-PICK GARAGE DOCK (Hidden by default; flip enableGarageChoiceMode or click Dad button!) -->
+        <div id="garage-dock" class="garage-dock interactive hidden">
+            <!-- Mode Switcher -->
+            <div class="mode-tabs">
+                <button id="tab-race" class="toy-btn btn-blue mode-tab active" type="button">
+                    🏎️ 1. Speedway
+                </button>
+                <button id="tab-arena" class="toy-btn btn-orange mode-tab" type="button">
+                    🔥 2. Smash Arena
+                </button>
+                <button id="tab-canyon" class="toy-btn btn-pink mode-tab" type="button">
+                    🏜️ 3. Canyon Party
+                </button>
+            </div>
+
+            <!-- Race / Canyon Pickers (Driver + Car) -->
+            <div id="race-pickers" class="picker-rows">
+                <div class="picker-group">
+                    <div class="picker-label">1. Pick Your Driver</div>
+                    <div class="card-row">
+                        <button id="pick-driver-tink" class="select-card selected" type="button">
+                            <span class="card-emoji">🐼🐶</span>
+                            <span class="card-name">Tink</span>
+                            <span class="card-desc">Panda Pug Pup!</span>
+                        </button>
+                        <button id="pick-driver-burdy" class="select-card" type="button">
+                            <span class="card-emoji">🐉🔥</span>
+                            <span class="card-name">Burdy</span>
+                            <span class="card-desc">Flappy Dragon!</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="picker-group">
+                    <div class="picker-label">2. Pick Your Car</div>
+                    <div class="card-row">
+                        <button id="pick-car-racecar" class="select-card selected" type="button">
+                            <span class="card-emoji">🏎️</span>
+                            <span class="card-name">Racecar</span>
+                            <span class="card-desc">Super Fast Wing!</span>
+                        </button>
+                        <button id="pick-car-muscle" class="select-card" type="button">
+                            <span class="card-emoji">🔥🚗</span>
+                            <span class="card-name">Muscle Car</span>
+                            <span class="card-desc">Big Hood Blower!</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monster Truck Arena Pickers -->
+            <div id="monster-pickers" class="picker-rows hidden">
+                <div class="picker-group">
+                    <div class="picker-label">Pick Your Giant Dino Monster Truck!</div>
+                    <div class="card-row">
+                        <button id="pick-monster-fofum" class="select-card selected" type="button">
+                            <span class="card-emoji">🦖</span>
+                            <span class="card-name">Fo Fum</span>
+                            <span class="card-desc">T-Rex Crusher Truck!</span>
+                        </button>
+                        <button id="pick-monster-sparky" class="select-card" type="button">
+                            <span class="card-emoji">⚡🦎</span>
+                            <span class="card-name">Sparky</span>
+                            <span class="card-desc">Giant Raptor Truck!</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Options & Giant Start Button -->
+            <div class="start-bar">
+                <div class="start-bar-options">
+                    <button id="btn-menu-autogas" class="toy-btn btn-purple mini-pill" type="button">
+                        🚀 Auto-Gas: OFF
+                    </button>
+                    <button id="btn-menu-tilt" class="toy-btn btn-blue mini-pill" type="button">
+                        📱 Tilt Turn: ON
+                    </button>
+                    <button id="btn-menu-sound" class="toy-btn btn-slate mini-pill" type="button">
+                        🔊 Sound: ON
+                    </button>
+                    <span id="menu-gamepad-badge" class="hud-badge gamepad-pill hidden">🎮 Xbox Ready!</span>
+                </div>
+
+                <button id="btn-start-race" class="toy-btn btn-green btn-go-giant" type="button">
+                    🏁 START STAGE!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         SCREEN 2: IN-GAME HUD & MOBILE CONTROLS
+         ====================================================================== -->
+    <div id="hud-screen" class="ui-layer hidden">
+        <!-- Landscape West (Left) & East (Right) Finger-Gas Zones! -->
+        <div id="gas-zone-west" class="gas-edge-zone hidden" role="button" aria-label="West Finger Gas Pedal">
+            <span class="gas-icon">🏁</span>
+            <span class="gas-label">GAS</span>
+            <span class="gas-sub">Hold West</span>
+        </div>
+        <div id="gas-zone-east" class="gas-edge-zone hidden" role="button" aria-label="East Finger Gas Pedal">
+            <span class="gas-icon">🏁</span>
+            <span class="gas-label">GAS</span>
+            <span class="gas-sub">Hold East</span>
+        </div>
+
+        <!-- Top Row: Menu/Stars | Progress OR Arena Smash Tracker | Settings -->
+        <div class="hud-top">
+            <div class="hud-cluster interactive">
+                <button id="btn-back-garage" class="toy-btn btn-slate mini-pill" type="button">🏠 Title</button>
+                <div class="hud-badge" id="hud-stage-badge">🏁 Stage 1/3</div>
+                <div class="hud-badge">⭐ <span id="hud-stars">0</span></div>
+                <div id="hud-gamepad-badge" class="hud-badge gamepad-pill hidden">🎮</div>
+            </div>
+
+            <!-- Point A to Point B Tracker (or Arena Smash Meter in Stage 2!) -->
+            <div class="progress-container">
+                <div class="progress-labels">
+                    <span id="prog-left-label">🏁 START (A)</span>
+                    <span id="hud-place">1st Place!</span>
+                    <span id="prog-right-label">🎂 FINISH (B)</span>
+                </div>
+                <div class="progress-track">
+                    <div id="progress-fill" class="progress-fill"></div>
+                    <div id="pin-rival-1" class="racer-pin rival-pin-extra" style="left: 0%;">🐉</div>
+                    <div id="pin-rival-2" class="racer-pin rival-pin-extra hidden" style="left: 0%;">🦖</div>
+                    <div id="pin-rival-3" class="racer-pin rival-pin-extra hidden" style="left: 0%;">⚡</div>
+                    <div id="pin-player" class="racer-pin" style="left: 0%;">🐶</div>
+                </div>
+            </div>
+
+            <div class="hud-cluster interactive">
+                <button id="btn-hud-tilt" class="toy-btn btn-blue mini-pill" type="button">📱 Tilt: ON</button>
+                <button id="btn-hud-autogas" class="toy-btn btn-purple mini-pill" type="button">🚀 Auto: OFF</button>
+                <button id="btn-hud-touch" class="toy-btn btn-orange mini-pill" type="button">👆 Touch</button>
+                <button id="btn-hud-sound" class="toy-btn btn-slate mini-pill" type="button">🔊</button>
+            </div>
+        </div>
+
+        <!-- Bottom Row: Touch Steering | Boost Meter & Hints | Touch Gas/Turbo/Roar -->
+        <div class="hud-bottom">
+            <!-- Left Touch Buttons (Shown when Tilt is OFF, or Roar button neatly positioned) -->
+            <div id="touch-left" class="touch-pad-left interactive" style="z-index: 15;">
+                <button id="btn-left" class="toy-btn btn-blue touch-btn" type="button" aria-label="Steer Left">
+                    ◀️<span class="btn-sub">LEFT</span>
+                </button>
+                <button id="btn-right" class="toy-btn btn-blue touch-btn" type="button" aria-label="Steer Right">
+                    ▶️<span class="btn-sub">RIGHT</span>
+                </button>
+            </div>
+
+            <!-- Center Boost Meter, Tilt Wheel Indicator & Desktop/Xbox Hint -->
+            <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin:0 auto; z-index:15;">
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center;">
+                    <div id="tilt-hud-pill" class="boost-hud hidden" style="min-width:130px;">
+                        <div style="font-size:0.74rem; color:#7dd3fc; font-weight:700;">📱 TILT WHEEL</div>
+                        <div class="tilt-level-bar">
+                            <div id="tilt-level-dot" class="tilt-level-dot"></div>
+                        </div>
+                    </div>
+                    <div class="boost-hud">
+                        <div style="font-size:0.78rem; color:#fde047; font-weight:700;">⚡ TURBO METER</div>
+                        <div class="boost-bar-bg">
+                            <div id="boost-bar-fill" class="boost-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls-hint-bar">
+                    🎮 Xbox: Left Stick Turn • <strong>A</strong> / RT Gas • X Turbo • Y Roar &nbsp;|&nbsp; 📱 Mobile: Tilt Turn • West/East Finger Gas &nbsp;|&nbsp; ⌨️ Arrows/WASD
+                </div>
+            </div>
+
+            <!-- Right Touch Buttons (Roar, Turbo & Fallback Gas Button) -->
+            <div id="touch-right" class="touch-pad-right interactive" style="z-index: 15;">
+                <button id="btn-roar" class="toy-btn btn-pink touch-btn" type="button" aria-label="Roar or Honk">
+                    📣<span class="btn-sub" id="roar-btn-label">BARK!</span>
+                </button>
+                <button id="btn-turbo" class="toy-btn btn-orange touch-btn" type="button" aria-label="Turbo Boost">
+                    🔥<span class="btn-sub">TURBO</span>
+                </button>
+                <button id="btn-gas" class="toy-btn btn-green touch-btn touch-btn-big" type="button" aria-label="Gas Pedal">
+                    🏁<span class="btn-sub">GO!</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         SCREEN 3: STAGE COMPLETE & GRAND BIRTHDAY PARTY CELEBRATION
+         ====================================================================== -->
+    <div id="victory-screen" class="ui-layer hidden">
+        <div class="victory-card interactive">
+            <p id="victory-bday-msg" class="victory-bday">🎂 HAPPY 4TH BIRTHDAY! 🎉</p>
+            <h2 id="victory-title" class="victory-title">🏆 TINK WINS! 🏆</h2>
+            <p id="victory-sub" style="margin:0; color:#e0f2fe; font-size:1.1rem;">Awesome job! Ready for the next adventure?</p>
+            <div class="victory-stats">
+                <div class="stat-pill">⭐ Stars: <strong id="victory-stars">0</strong></div>
+                <div class="stat-pill" id="victory-tricks-pill">💥 Crushes &amp; Boosts: <strong id="victory-tricks">0</strong></div>
+            </div>
+            <div class="victory-actions">
+                <button id="btn-next-stage" class="toy-btn btn-green btn-go-giant" style="font-size:1.3rem; padding:14px 28px;" type="button">
+                    ➡️ NEXT: DINO SMASH ARENA! 🦖
+                </button>
+                <button id="btn-victory-garage" class="toy-btn btn-blue" style="font-size:1rem; padding:12px 18px;" type="button">
+                    🏠 TITLE
+                </button>
+            </div>
+            <p style="margin:12px 0 0 0; font-size:0.82rem; color:#94a3b8;">🎮 Xbox: Press <strong>A</strong> to Continue!</p>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           🎂 DAD'S EASY-TO-EDIT GAME CONFIGURATION 🎂
+           Edit any of these values over the next month to personalize the birthday gift!
+           ========================================================================== */
+        const GAME_CONFIG = {
+            // Personalize with your son's name! (e.g., "LEO" or leave empty "" for "HAPPY 4TH BIRTHDAY!")
+            birthdayName: "",
+            birthdayAge: "4TH",
+
+            // KID-FRIENDLY AUTOMATIC FLOW:
+            // When enableGarageChoiceMode is false, he just clicks PLAY and flows through:
+            // Stage 1 (Speedway) -> Stage 2 (Monster Truck Smash Arena) -> Stage 3 (Canyon Race to the Party!)
+            // Someday when he's ready to pick characters/cars himself, flip this to true!
+            enableGarageChoiceMode: false,
+
+            // Who your son drives in each stage of the Automatic Adventure Flow:
+            adventureStages: [
+                { id: 'speedway', mode: 'race',   driver: 'tink',  vehicle: 'racecar', title: 'Toyland Speedway' },
+                { id: 'arena',    mode: 'arena',  driver: 'fofum', vehicle: 'monster', title: 'Dino Smash Arena' },
+                { id: 'canyon',   mode: 'canyon', driver: 'burdy', vehicle: 'muscle',  title: 'Canyon Race to the Party!' }
+            ],
+
+            // Stage 2 Arena Goal: How many cars/crates/barrels to crush to complete the Smash Party!
+            arenaSmashGoal: 14,
+            arenaRadius: 72,
+
+            // Track Length (in meters) for Point A -> Point B races
+            trackLength: 1050,
+            canyonTrackLength: 1250,
+            roadWidth: 26,       // Wide for Speedway
+            canyonRoadWidth: 34, // Extra wide so ALL 4 racers fit side-by-side in the Canyon!
+
+            // Controls defaults:
+            // autoGasDefault = false so Xbox "A" button & Mobile West/East Finger Gas drive directly!
+            // (You can still toggle Auto-Gas ON anytime with 1 tap!)
+            autoGasDefault: false,
+            tiltSteerDefault: true,  // Tilt phone/tablet left & right to steer!
+            tiltMaxAngleDeg: 24,     // Degrees of tilt for a full turn (gentle for 4-year-old hands)
+            tiltDeadzoneDeg: 4,      // Small deadzone so straight driving stays smooth
+
+            // Driving speeds (tweak lower for calmer driving, higher for wilder speed)
+            raceCarMaxSpeed: 64,
+            muscleCarMaxSpeed: 66,
+            monsterTruckMaxSpeed: 54,
+            arenaTruckMaxSpeed: 42,
+            turboBonusSpeed: 28,
+
+            // Friendly rubber-banding keeps the pack exciting & lets your 4-year-old win!
+            kidFriendlyRubberBand: true,
+
+            // Character & Vehicle Display Colors
+            colors: {
+                racecarBody: 0xef4444,      // Bright sporty red
+                racecarStripe: 0xffffff,
+                muscleBody: 0x2563eb,       // Bold electric muscle blue
+                muscleStripe: 0xfacc15,     // Gold racing stripes
+                fofumTruck: 0x22c55e,       // T-Rex monster lime green
+                fofumAccent: 0xef4444,
+                sparkyTruck: 0xf97316,      // Raptor blazing orange
+                sparkyAccent: 0x38bdf8
+            }
+        };
+
+        /* ==========================================================================
+           GLOBAL STATE & RUNTIME REFERENCES
+           ========================================================================== */
+        let scene, camera, renderer, clock;
+        let worldGroup, roadGroup, propsGroup, fxGroup, garageGroup;
+        let dirLight, hemiLight;
+
+        // Game state: 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED'
+        let gameState = 'MENU';
+        let isAdventureFlow = !GAME_CONFIG.enableGarageChoiceMode;
+        let currentStageIndex = 0;         // 0 = Speedway, 1 = Monster Arena, 2 = Canyon Party Race
+        let activeMode = 'race';           // 'race' | 'arena' | 'canyon'
+        let activeTrackLength = GAME_CONFIG.trackLength;
+        let activeRoadWidth = GAME_CONFIG.roadWidth;
+
+        // Free-pick Garage selections (used when Dad toggles Free Pick / future mode)
+        let selectedMode = 'race';         // 'race' | 'arena' | 'canyon'
+        let selectedDriver = 'tink';       // 'tink' | 'burdy'
+        let selectedCar = 'racecar';       // 'racecar' | 'muscle'
+        let selectedMonster = 'fofum';     // 'fofum' | 'sparky'
+
+        let autoGas = GAME_CONFIG.autoGasDefault;
+        let tiltSteerEnabled = GAME_CONFIG.tiltSteerDefault;
+        let tiltActive = false;
+        let tiltRawSteer = 0;
+        let tiltSmoothedSteer = 0;
+        let soundEnabled = true;
+        let showTouchControls = false;
+
+        // Active entities
+        let playerRacer = null;
+        let aiRacers = [];
+        let garagePreviewRacers = [];
+
+        // Interactive track & arena objects
+        let collectibleStars = [];
+        let boostPads = [];
+        let monsterRamps = [];
+        let smashCrates = [];
+        let crushableCars = [];
+        let explosiveBarrels = [];
+        let arenaRamps = [];
+        let arenaFlames = [];
+        let flyingDebris = [];
+        let particles = [];
+        let floatingBalloons = [];
+
+        // Race / Arena stats
+        let starsCollected = 0;
+        let tricksCount = 0;
+        let arenaSmashCount = 0;
+        let countdownTimer = 0;
+        let lastCountdownInt = 4;
+        let raceElapsedTime = 0;
+        let screenShake = 0;
+
+        // Camera Mouse Orbit state
+        let isDraggingCamera = false;
+        let lastPointerX = 0;
+        let lastPointerY = 0;
+        let camOrbitYaw = 0.35;
+        let camOrbitPitch = 0.22;
+        let gameplayOrbitYaw = 0;
+
+        // Input state (combines Keyboard + Touch + Tilt Gyro + Xbox Gamepad cleanly)
+        const input = {
+            steer: 0,
+            gas: false,
+            brake: false,
+            turbo: false
+        };
+        const keys = {};
+        const touchInput = { left: false, right: false, gas: false, gasWest: false, gasEast: false, turbo: false };
+        let prevGamepadButtons = {};
+        let gamepadConnected = false;
+        let roarCooldown = 0;
+        let menuNavCooldown = 0;
+
+        /* ==========================================================================
+           SOUND ENGINE (Tone.js Procedural Synthesizers - Zero External Audio URLs)
+           ========================================================================== */
+        const SoundFX = {
+            initialized: false,
+            synth: null,
+            poly: null,
+            noise: null,
+            bass: null,
+
+            init() {
+                if (this.initialized || typeof Tone === 'undefined') return;
+                try {
+                    Tone.start();
+                    this.synth = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.1, release: 0.2 }
+                    }).toDestination();
+                    this.synth.volume.value = -8;
+
+                    this.poly = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.2, sustain: 0.15, release: 0.35 }
+                    }).toDestination();
+                    this.poly.volume.value = -10;
+
+                    this.bass = new Tone.MonoSynth({
+                        oscillator: { type: 'sawtooth' },
+                        filter: { Q: 3, type: 'lowpass', rolloff: -12 },
+                        envelope: { attack: 0.02, decay: 0.3, sustain: 0.2, release: 0.3 }
+                    }).toDestination();
+                    this.bass.volume.value = -9;
+
+                    this.noise = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.01, decay: 0.22, sustain: 0, release: 0.1 }
+                    }).toDestination();
+                    this.noise.volume.value = -12;
+
+                    this.initialized = true;
+                } catch (err) {
+                    console.warn('Audio init skipped:', err);
+                }
+            },
+
+            playStar() {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.poly) return;
+                try {
+                    const now = Tone.now();
+                    this.poly.triggerAttackRelease('C6', '16n', now);
+                    this.poly.triggerAttackRelease('E6', '16n', now + 0.06);
+                    this.poly.triggerAttackRelease('G6', '8n', now + 0.12);
+                } catch (e) {}
+            },
+
+            playBoost() {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.synth) return;
+                try {
+                    const now = Tone.now();
+                    this.synth.triggerAttack('C4', now);
+                    this.synth.frequency.exponentialRampToValueAtTime(980, now + 0.32);
+                    this.synth.triggerRelease(now + 0.35);
+                    if (this.noise) this.noise.triggerAttackRelease('8n', now);
+                } catch (e) {}
+            },
+
+            playJump() {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.synth) return;
+                try {
+                    const now = Tone.now();
+                    this.synth.triggerAttack('G3', now);
+                    this.synth.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+                    this.synth.triggerRelease(now + 0.28);
+                } catch (e) {}
+            },
+
+            playSmash() {
+                if (!soundEnabled) return;
+                this.init();
+                try {
+                    const now = Tone.now();
+                    if (this.noise) this.noise.triggerAttackRelease('16n', now);
+                    if (this.bass) this.bass.triggerAttackRelease('A1', '16n', now);
+                } catch (e) {}
+            },
+
+            playCountdown(isGo) {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.poly) return;
+                try {
+                    if (isGo) {
+                        this.poly.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n');
+                    } else {
+                        this.poly.triggerAttackRelease('G4', '8n');
+                    }
+                } catch (e) {}
+            },
+
+            playCharacterVoice(driverId) {
+                if (!soundEnabled) return;
+                this.init();
+                try {
+                    const now = Tone.now();
+                    if (driverId === 'tink') {
+                        // Cute double Pug "Arf! Arf!"
+                        this.synth.triggerAttack('E4', now);
+                        this.synth.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+                        this.synth.triggerRelease(now + 0.1);
+                        this.synth.triggerAttack('F4', now + 0.14);
+                        this.synth.frequency.exponentialRampToValueAtTime(240, now + 0.23);
+                        this.synth.triggerRelease(now + 0.24);
+                    } else if (driverId === 'burdy') {
+                        // Friendly Dragon Fire Breath + Chirp!
+                        if (this.noise) this.noise.triggerAttackRelease('4n', now);
+                        this.poly.triggerAttackRelease(['D5', 'A5'], '16n', now);
+                        this.poly.triggerAttackRelease(['F#5', 'D6'], '8n', now + 0.08);
+                    } else if (driverId === 'fofum') {
+                        // Deep Goofy T-Rex ROOOAAAR!
+                        this.bass.triggerAttack('A2', now);
+                        this.bass.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+                        this.bass.triggerRelease(now + 0.5);
+                        if (this.noise) this.noise.triggerAttackRelease('4n', now);
+                    } else if (driverId === 'sparky') {
+                        // Oversized Electric Raptor Chirp-Zap!
+                        this.synth.triggerAttack('A4', now);
+                        this.synth.frequency.exponentialRampToValueAtTime(1400, now + 0.12);
+                        this.synth.frequency.exponentialRampToValueAtTime(500, now + 0.25);
+                        this.synth.triggerRelease(now + 0.27);
+                    }
+                } catch (e) {}
+            },
+
+            playVictoryFanfare() {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.poly) return;
+                try {
+                    const now = Tone.now();
+                    const notes = [
+                        { n: 'C5', t: 0.0, d: '8n' },
+                        { n: 'C5', t: 0.18, d: '8n' },
+                        { n: 'D5', t: 0.36, d: '4n' },
+                        { n: 'C5', t: 0.62, d: '4n' },
+                        { n: 'F5', t: 0.88, d: '4n' },
+                        { n: ['E5', 'G5', 'C6'], t: 1.15, d: '2n' }
+                    ];
+                    notes.forEach(item => this.poly.triggerAttackRelease(item.n, item.d, now + item.t));
+                } catch (e) {}
+            }
+        };
+
+        /* ==========================================================================
+           MOBILE TILT-TO-TURN (GYROSCOPE / DEVICE ORIENTATION)
+           Handles Portrait AND Landscape-Left / Landscape-Right automatically!
+           ========================================================================== */
+        function handleDeviceOrientation(e) {
+            if (e.beta === null && e.gamma === null) return;
+            tiltActive = true;
+
+            // Detect screen orientation angle (0 = portrait, 90 = landscape-left, -90/270 = landscape-right)
+            let angle = 0;
+            if (screen.orientation && typeof screen.orientation.angle === 'number') {
+                angle = screen.orientation.angle;
+            } else if (typeof window.orientation === 'number') {
+                angle = window.orientation;
+            }
+
+            let rawTiltDeg = 0;
+            if (angle === 90) {
+                // Standard landscape (top of phone on left): tilting left -> negative beta, right -> positive beta
+                rawTiltDeg = e.beta || 0;
+            } else if (angle === -90 || angle === 270) {
+                // Flipped landscape (top of phone on right)
+                rawTiltDeg = -(e.beta || 0);
+            } else if (angle === 180) {
+                rawTiltDeg = -(e.gamma || 0);
+            } else {
+                // Portrait mode
+                rawTiltDeg = e.gamma || 0;
+            }
+
+            const dz = GAME_CONFIG.tiltDeadzoneDeg;
+            const maxDeg = GAME_CONFIG.tiltMaxAngleDeg;
+            if (Math.abs(rawTiltDeg) <= dz) {
+                tiltRawSteer = 0;
+            } else {
+                const adj = Math.sign(rawTiltDeg) * (Math.abs(rawTiltDeg) - dz);
+                tiltRawSteer = Math.max(-1, Math.min(1, adj / (maxDeg - dz)));
+            }
+        }
+
+        let tiltListenerBound = false;
+        function enableTiltSensor() {
+            if (tiltListenerBound) return;
+            try {
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    // iOS 13+ Safari requires user gesture permission request
+                    DeviceOrientationEvent.requestPermission()
+                        .then(state => {
+                            if (state === 'granted') {
+                                window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+                                tiltListenerBound = true;
+                            }
+                        })
+                        .catch(err => console.warn('Tilt permission skipped:', err));
+                } else if (typeof window.DeviceOrientationEvent !== 'undefined') {
+                    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+                    tiltListenerBound = true;
+                }
+            } catch (err) {
+                console.warn('DeviceOrientation unavailable:', err);
+            }
+        }
+
+        /* ==========================================================================
+           3D PROCEDURAL CHARACTERS (TINK, BURDY, FO FUM & SPARKY) & VEHICLES
+           ========================================================================== */
+        function buildDriverCharacter(driverId) {
+            const root = new THREE.Group();
+            const parts = { head: null, wings: [], jaw: null, arms: [], tail: null, firePuff: null, crest: null };
+
+            if (driverId === 'tink') {
+                // TINK: Adorable Panda-Marked Pug Dog!
+                const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 });
+                const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+                const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5 });
+                const collarMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+
+                // Chubby panda-pug torso (white tummy + black shoulder saddle!)
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 0.92), creamMat);
+                body.position.y = 0.42;
+                body.castShadow = true;
+                root.add(body);
+
+                const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.36, 0.62), blackMat);
+                saddle.position.set(0, 0.62, 0.04);
+                root.add(saddle);
+
+                const collar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.95), collarMat);
+                collar.position.y = 0.84;
+                root.add(collar);
+
+                // Cute curly pug tail poking out behind!
+                const tail = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.07, 8, 12, Math.PI * 1.5), creamMat);
+                tail.position.set(0, 0.52, 0.56);
+                tail.rotation.y = Math.PI / 2;
+                root.add(tail);
+                parts.tail = tail;
+
+                // Big Expressive Pug Head with Panda Markings!
+                const head = new THREE.Group();
+                head.position.set(0, 1.18, -0.05);
+
+                const skull = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.84, 0.9), creamMat);
+                skull.castShadow = true;
+                head.add(skull);
+
+                // Floppy Black Panda Ears
+                [-0.48, 0.48].forEach(ex => {
+                    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.34), blackMat);
+                    ear.position.set(ex, 0.25, -0.02);
+                    ear.rotation.z = ex < 0 ? 0.35 : -0.35;
+                    head.add(ear);
+                });
+
+                // Panda Eye Patches + Big Glossy Eyes!
+                [-0.24, 0.24].forEach(ex => {
+                    const patch = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.08), blackMat);
+                    patch.position.set(ex, 0.08, -0.44);
+                    head.add(patch);
+
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), whiteMat);
+                    eye.position.set(ex, 0.1, -0.47);
+                    head.add(eye);
+
+                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), blackMat);
+                    pupil.position.set(ex, 0.1, -0.54);
+                    head.add(pupil);
+                });
+
+                // Squishy Dark Pug Muzzle + Happy Pink Tongue!
+                const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 0.24), blackMat);
+                muzzle.position.set(0, -0.14, -0.5);
+                head.add(muzzle);
+
+                const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.08), pinkMat);
+                tongue.position.set(0.06, -0.32, -0.56);
+                tongue.rotation.x = 0.25;
+                head.add(tongue);
+
+                root.add(head);
+                parts.head = head;
+
+            } else if (driverId === 'burdy') {
+                // BURDY: Friendly Flapping-Wing Emerald & Gold Dragon!
+                const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55 });
+                const bellyMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.6 });
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.5, side: THREE.DoubleSide });
+                const hornMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
+                const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.92, 0.86), greenMat);
+                body.position.y = 0.48;
+                body.castShadow = true;
+                root.add(body);
+
+                const belly = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.12), bellyMat);
+                belly.position.set(0, 0.44, -0.42);
+                root.add(belly);
+
+                // Flapping Dragon Wings!
+                [-1, 1].forEach(side => {
+                    const wingPivot = new THREE.Group();
+                    wingPivot.position.set(side * 0.42, 0.75, 0.22);
+                    const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.72), wingMat);
+                    wingBlade.position.set(side * 0.56, 0.05, 0.1);
+                    wingPivot.add(wingBlade);
+                    const wingTip = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.48), hornMat);
+                    wingTip.position.set(side * 1.15, 0.12, 0.2);
+                    wingPivot.add(wingTip);
+                    root.add(wingPivot);
+                    parts.wings.push({ mesh: wingPivot, side });
+                });
+
+                // Dragon Head + Snout + Golden Horns + Fire Puff!
+                const head = new THREE.Group();
+                head.position.set(0, 1.24, -0.1);
+
+                const skull = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 0.85), greenMat);
+                skull.castShadow = true;
+                head.add(skull);
+
+                const snout = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.56), greenMat);
+                snout.position.set(0, -0.08, -0.62);
+                head.add(snout);
+
+                [-0.22, 0.22].forEach(hx => {
+                    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 7), hornMat);
+                    horn.position.set(hx, 0.54, 0.12);
+                    horn.rotation.x = -0.35;
+                    head.add(horn);
+
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeWhite);
+                    eye.position.set(hx * 1.3, 0.12, -0.42);
+                    head.add(eye);
+                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), pupilMat);
+                    pupil.position.set(hx * 1.3, 0.12, -0.5);
+                    head.add(pupil);
+                });
+
+                // Fire breath puff (flashes when Burdy roars!)
+                const firePuff = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.38, 1.35, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+                );
+                firePuff.rotation.x = -Math.PI / 2;
+                firePuff.position.set(0, -0.06, -1.45);
+                firePuff.visible = false;
+                head.add(firePuff);
+                parts.firePuff = firePuff;
+
+                root.add(head);
+                parts.head = head;
+
+            } else if (driverId === 'fofum') {
+                // FO FUM: Giant Goofy T-Rex with Tiny Arms & Big Chompy Jaw!
+                const rexMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 });
+                const bellyMat = new THREE.MeshStandardMaterial({ color: 0xbef264, roughness: 0.7 });
+                const spikeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 });
+                const toothMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+                const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.45), rexMat);
+                body.position.y = 0.68;
+                body.castShadow = true;
+                root.add(body);
+
+                const belly = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.05, 0.18), bellyMat);
+                belly.position.set(0, 0.62, -0.7);
+                root.add(belly);
+
+                // Iconic Tiny T-Rex Arms!
+                [-0.78, 0.78].forEach(ax => {
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.56), rexMat);
+                    arm.position.set(ax, 0.85, -0.58);
+                    root.add(arm);
+                    parts.arms.push(arm);
+                });
+
+                // Big Wagging Dino Tail!
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.8, 7), rexMat);
+                tail.rotation.x = Math.PI / 2.2;
+                tail.position.set(0, 0.65, 1.45);
+                root.add(tail);
+                parts.tail = tail;
+
+                // Giant Blocky T-Rex Head!
+                const head = new THREE.Group();
+                head.position.set(0, 1.85, -0.2);
+
+                const upper = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.82, 1.75), rexMat);
+                upper.position.set(0, 0.22, -0.35);
+                upper.castShadow = true;
+                head.add(upper);
+
+                // Spiky Red Crest on head
+                for (let s = 0; s < 3; s++) {
+                    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 6), spikeMat);
+                    sp.position.set(0, 0.78, 0.2 - s * 0.42);
+                    head.add(sp);
+                }
+
+                // Goofy Big Eyes
+                [-0.64, 0.64].forEach(ex => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), eyeMat);
+                    eye.position.set(ex, 0.42, -0.45);
+                    head.add(eye);
+                    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), pupilMat);
+                    pup.position.set(ex + Math.sign(ex) * 0.11, 0.42, -0.49);
+                    head.add(pup);
+                });
+
+                // Upper Teeth
+                for (let t = -2; t <= 2; t++) {
+                    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 5), toothMat);
+                    tooth.rotation.x = Math.PI;
+                    tooth.position.set(t * 0.22, -0.22, -1.05);
+                    head.add(tooth);
+                }
+
+                // Chomping Lower Jaw!
+                const jaw = new THREE.Group();
+                jaw.position.set(0, -0.22, 0.15);
+                const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.34, 1.52), bellyMat);
+                jawMesh.position.set(0, -0.1, -0.58);
+                jaw.add(jawMesh);
+                head.add(jaw);
+                parts.jaw = jaw;
+
+                root.add(head);
+                parts.head = head;
+
+            } else {
+                // SPARKY: Oversized Electric Feathered Velociraptor!
+                const rapMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+                const featherMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+                const toothMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 1.4), rapMat);
+                body.position.y = 0.65;
+                body.castShadow = true;
+                root.add(body);
+
+                // Electric Blue Racing Stripes along Raptor Back
+                const bolt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.26, 1.2), stripeMat);
+                bolt.position.set(0, 0.85, 0);
+                root.add(bolt);
+
+                // Feathered Clawed Forearms
+                [-0.72, 0.72].forEach(ax => {
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.82), rapMat);
+                    arm.position.set(ax, 0.8, -0.68);
+                    root.add(arm);
+                    parts.arms.push(arm);
+                });
+
+                // Sleek Balancing Raptor Tail with Feather Plume!
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.2, 7), rapMat);
+                tail.rotation.x = Math.PI / 2.05;
+                tail.position.set(0, 0.8, 1.65);
+                const plume = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.7), featherMat);
+                plume.position.set(0, -0.85, 0);
+                tail.add(plume);
+                root.add(tail);
+                parts.tail = tail;
+
+                // Sleek Oversized Raptor Head + Electric Feather Crest!
+                const head = new THREE.Group();
+                head.position.set(0, 1.78, -0.35);
+
+                const skull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.75, 1.85), rapMat);
+                skull.position.set(0, 0.16, -0.45);
+                skull.castShadow = true;
+                head.add(skull);
+
+                // Vibrant Electric Feather Crest!
+                const crest = new THREE.Group();
+                crest.position.set(0, 0.56, 0.25);
+                for (let f = 0; f < 4; f++) {
+                    const feather = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.14, 0.75, 5),
+                        f % 2 === 0 ? featherMat : stripeMat
+                    );
+                    feather.position.set(0, 0.18, f * 0.22 - 0.15);
+                    feather.rotation.x = -0.75 - f * 0.12;
+                    crest.add(feather);
+                }
+                head.add(crest);
+                parts.crest = crest;
+
+                // Bright Electric Eyes
+                [-0.49, 0.49].forEach(ex => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), eyeMat);
+                    eye.position.set(ex, 0.32, -0.5);
+                    head.add(eye);
+                    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), pupilMat);
+                    pup.position.set(ex + Math.sign(ex) * 0.1, 0.32, -0.54);
+                    head.add(pup);
+                });
+
+                const jaw = new THREE.Group();
+                jaw.position.set(0, -0.2, 0.1);
+                const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.26, 1.65), featherMat);
+                jawMesh.position.set(0, -0.08, -0.6);
+                jaw.add(jawMesh);
+                const fangL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 5), toothMat);
+                fangL.position.set(-0.3, 0.12, -1.2);
+                const fangR = fangL.clone();
+                fangR.position.x = 0.3;
+                jaw.add(fangL, fangR);
+                head.add(jaw);
+                parts.jaw = jaw;
+
+                root.add(head);
+                parts.head = head;
+            }
+
+            root.userData = { driverId, parts };
+            return root;
+        }
+
+        function animateDriverCharacter(driverMesh, dt, steerInput, boosting, roarTimer) {
+            if (!driverMesh || !driverMesh.userData) return;
+            const { driverId, parts } = driverMesh.userData;
+            const t = clock.elapsedTime;
+            const roaring = roarTimer > 0;
+
+            if (parts.head) {
+                parts.head.rotation.y = -steerInput * 0.45 + Math.sin(t * 3.5) * 0.08;
+                parts.head.rotation.x = roaring ? -0.25 : Math.sin(t * 7) * 0.04;
+            }
+
+            if (parts.wings.length > 0) {
+                const flapSpeed = (boosting || roaring) ? 24 : 9;
+                const flapAmp = (boosting || roaring) ? 0.65 : 0.32;
+                parts.wings.forEach(w => {
+                    w.mesh.rotation.z = w.side * (0.25 + Math.sin(t * flapSpeed) * flapAmp);
+                });
+            }
+
+            if (parts.firePuff) {
+                parts.firePuff.visible = roaring || boosting;
+                if (parts.firePuff.visible) {
+                    parts.firePuff.scale.setScalar(0.85 + Math.random() * 0.45);
+                }
+            }
+
+            if (parts.jaw) {
+                parts.jaw.rotation.x = roaring ? 0.55 + Math.sin(t * 32) * 0.15 : (boosting ? 0.25 : 0.06 + Math.abs(Math.sin(t * 4)) * 0.1);
+            }
+
+            if (parts.arms.length > 0) {
+                parts.arms.forEach((a, i) => {
+                    a.rotation.x = Math.sin(t * (roaring ? 22 : 8) + i * Math.PI) * 0.35;
+                });
+            }
+
+            if (parts.tail) {
+                parts.tail.rotation.z = Math.sin(t * (driverId === 'tink' ? 16 : 7)) * 0.28;
+            }
+
+            if (parts.crest) {
+                parts.crest.rotation.x = roaring ? 0.35 : Math.sin(t * 10) * 0.08;
+            }
+        }
+
+        function buildVehicle(vehicleType, driverId) {
+            const root = new THREE.Group();
+            const bodyPivot = new THREE.Group();
+            root.add(bodyPivot);
+
+            const wheels = [];
+            const flames = [];
+
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.85, roughness: 0.15 });
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+            const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+            const makeWheel = (radius, width, rimColorHex) => {
+                const wGroup = new THREE.Group();
+                const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), tireMat);
+                tire.rotation.z = Math.PI / 2;
+                tire.castShadow = true;
+                wGroup.add(tire);
+
+                const rim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.05, 10),
+                    rimColorHex ? new THREE.MeshStandardMaterial({ color: rimColorHex, metalness: 0.5, roughness: 0.3 }) : rimMat
+                );
+                rim.rotation.z = Math.PI / 2;
+                wGroup.add(rim);
+
+                // Spokes so wheel spinning is super visible!
+                const spoke = new THREE.Mesh(new THREE.BoxGeometry(width + 0.09, radius * 0.9, radius * 0.18), chromeMat);
+                wGroup.add(spoke);
+                return wGroup;
+            };
+
+            const makeFlame = (x, y, z, scale = 1.0) => {
+                const f = new THREE.Mesh(new THREE.ConeGeometry(0.28 * scale, 1.45 * scale, 8), flameMat);
+                f.rotation.x = Math.PI / 2;
+                f.position.set(x, y, z);
+                f.visible = false;
+                bodyPivot.add(f);
+                flames.push(f);
+            };
+
+            let driverSeatPos = new THREE.Vector3(0, 1.0, 0.25);
+            let driverScale = 1.0;
+
+            if (vehicleType === 'racecar') {
+                // SLEEK SPORTY RACECAR!
+                const bodyMat = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.colors.racecarBody, roughness: 0.32, metalness: 0.2 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.colors.racecarStripe, roughness: 0.3 });
+
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.72, 5.4), bodyMat);
+                chassis.position.set(0, 0.75, 0);
+                chassis.castShadow = true;
+                bodyPivot.add(chassis);
+
+                const nose = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 1.45), bodyMat);
+                nose.position.set(0, 0.58, -3.0);
+                bodyPivot.add(nose);
+
+                const splitter = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.16, 0.75), seatMat);
+                splitter.position.set(0, 0.36, -3.55);
+                bodyPivot.add(splitter);
+
+                // Center Racing Stripe
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.76, 6.2), stripeMat);
+                stripe.position.set(0, 0.76, -0.35);
+                bodyPivot.add(stripe);
+
+                // Open Cockpit Rim & Windshield
+                const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 1.9), seatMat);
+                cockpit.position.set(0, 1.06, 0.2);
+                bodyPivot.add(cockpit);
+
+                // Giant Rear Spoiler Wing!
+                [-0.95, 0.95].forEach(sx => {
+                    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.35), seatMat);
+                    strut.position.set(sx, 1.4, 2.35);
+                    bodyPivot.add(strut);
+                });
+                const wing = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.18, 0.85), bodyMat);
+                wing.position.set(0, 1.85, 2.45);
+                wing.rotation.x = 0.12;
+                wing.castShadow = true;
+                bodyPivot.add(wing);
+
+                // Headlights & Taillights
+                [-0.85, 0.85].forEach(lx => {
+                    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.12), headLightMat);
+                    hl.position.set(lx, 0.72, -3.72);
+                    bodyPivot.add(hl);
+                    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.12), tailLightMat);
+                    tl.position.set(lx, 0.82, 2.72);
+                    bodyPivot.add(tl);
+                });
+
+                // 4 Wide Racing Wheels
+                [[-1.48, 0.68, -1.75], [1.48, 0.68, -1.75], [-1.52, 0.72, 1.65], [1.52, 0.72, 1.65]].forEach(p => {
+                    const w = makeWheel(p[1], 0.56, 0xfacc15);
+                    w.position.set(p[0], p[1], p[2]);
+                    root.add(w);
+                    wheels.push(w);
+                });
+
+                makeFlame(-0.52, 0.65, 3.35, 1.0);
+                makeFlame(0.52, 0.65, 3.35, 1.0);
+                driverSeatPos.set(0, 1.02, 0.25);
+
+            } else if (vehicleType === 'muscle') {
+                // CLASSIC AMERICAN MUSCLE CAR WITH CHROME HOOD BLOWER!
+                const bodyMat = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.colors.muscleBody, roughness: 0.32, metalness: 0.25 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.colors.muscleStripe, roughness: 0.3 });
+
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.96, 5.75), bodyMat);
+                chassis.position.set(0, 0.92, 0);
+                chassis.castShadow = true;
+                bodyPivot.add(chassis);
+
+                // Dual Racing Stripes!
+                [-0.36, 0.36].forEach(sx => {
+                    const st = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.99, 5.78), stripeMat);
+                    st.position.set(sx, 0.93, 0);
+                    bodyPivot.add(st);
+                });
+
+                // Chrome Bumpers
+                const fBump = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.28, 0.32), chromeMat);
+                fBump.position.set(0, 0.58, -2.95);
+                const rBump = fBump.clone();
+                rBump.position.z = 2.95;
+                bodyPivot.add(fBump, rBump);
+
+                // MASSIVE CHROME HOOD SUPERCHARGER BLOWER!
+                const blowerBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.58, 1.15), chromeMat);
+                blowerBase.position.set(0, 1.62, -1.55);
+                bodyPivot.add(blowerBase);
+
+                const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.35, 0.95), chromeMat);
+                scoop.position.set(0, 2.02, -1.62);
+                bodyPivot.add(scoop);
+
+                [-0.25, 0, 0.25].forEach(ix => {
+                    const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 10), tailLightMat);
+                    intake.rotation.x = Math.PI / 2;
+                    intake.position.set(ix, 2.02, -2.12);
+                    bodyPivot.add(intake);
+                });
+
+                // Open Convertible Cockpit + Roll Bar
+                const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.45, 2.05), seatMat);
+                cockpit.position.set(0, 1.25, 0.55);
+                bodyPivot.add(cockpit);
+
+                // Headlights & Taillights
+                [-0.95, 0.95].forEach(lx => {
+                    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 10), headLightMat);
+                    hl.rotation.x = Math.PI / 2;
+                    hl.position.set(lx, 0.96, -2.9);
+                    bodyPivot.add(hl);
+                    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.26, 0.14), tailLightMat);
+                    tl.position.set(lx, 0.98, 2.9);
+                    bodyPivot.add(tl);
+                });
+
+                // Muscular Rear-Biased Tires
+                [[-1.55, 0.72, -1.8], [1.55, 0.72, -1.8], [-1.6, 0.82, 1.7], [1.6, 0.82, 1.7]].forEach(p => {
+                    const w = makeWheel(p[1], 0.62, 0x38bdf8);
+                    w.position.set(p[0], p[1], p[2]);
+                    root.add(w);
+                    wheels.push(w);
+                });
+
+                makeFlame(-0.85, 0.56, 3.55, 1.1);
+                makeFlame(0.85, 0.56, 3.55, 1.1);
+                driverSeatPos.set(0, 1.25, 0.52);
+
+            } else {
+                // MASSIVE LIFTED DINO MONSTER TRUCK!
+                const isFoFum = driverId === 'fofum';
+                const bodyColor = isFoFum ? GAME_CONFIG.colors.fofumTruck : GAME_CONFIG.colors.sparkyTruck;
+                const accentColor = isFoFum ? GAME_CONFIG.colors.fofumAccent : GAME_CONFIG.colors.sparkyAccent;
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.35, metalness: 0.2 });
+                const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 });
+                const shockMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.3 });
+
+                // Heavy Undercarriage & Lifted Axles
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 5.2), seatMat);
+                frame.position.set(0, 1.55, 0);
+                bodyPivot.add(frame);
+
+                // Neon Suspension Shocks
+                [[-1.4, -1.9], [1.4, -1.9], [-1.4, 1.9], [1.4, 1.9]].forEach(s => {
+                    const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.25, 8), shockMat);
+                    shock.position.set(s[0], 1.55, s[1]);
+                    bodyPivot.add(shock);
+                });
+
+                // Giant Pickup Truck Body
+                const truckBody = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 6.2), bodyMat);
+                truckBody.position.set(0, 2.55, 0);
+                truckBody.castShadow = true;
+                bodyPivot.add(truckBody);
+
+                // Bold Side Accent Stripe
+                const sideStripe = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.36, 5.6), accentMat);
+                sideStripe.position.set(0, 2.55, 0);
+                bodyPivot.add(sideStripe);
+
+                // Giant Chrome Grill & Bullbar
+                const grill = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.25), chromeMat);
+                grill.position.set(0, 2.5, -3.12);
+                bodyPivot.add(grill);
+
+                // Open Monster Truck Roll Cage & Exhaust Stacks!
+                [-1.45, 1.45].forEach(rx => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.5, 8), accentMat);
+                    post.position.set(rx, 3.8, 1.25);
+                    bodyPivot.add(post);
+
+                    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.2, 8), chromeMat);
+                    pipe.position.set(rx * 1.08, 3.65, 1.95);
+                    bodyPivot.add(pipe);
+                });
+                const rollTop = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.05, 8), accentMat);
+                rollTop.rotation.z = Math.PI / 2;
+                rollTop.position.set(0, 4.5, 1.25);
+                bodyPivot.add(rollTop);
+
+                // Headlights
+                [-1.15, 1.15].forEach(lx => {
+                    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.38, 0.2), headLightMat);
+                    hl.position.set(lx, 2.65, -3.15);
+                    bodyPivot.add(hl);
+                });
+
+                // 4 ENORMOUS MONSTER TRUCK TIRES!
+                [[-2.25, 1.38, -2.1], [2.25, 1.38, -2.1], [-2.25, 1.38, 2.1], [2.25, 1.38, 2.1]].forEach(p => {
+                    const w = makeWheel(1.38, 1.22, accentColor);
+                    w.position.set(p[0], p[1], p[2]);
+                    root.add(w);
+                    wheels.push(w);
+                });
+
+                makeFlame(-1.55, 4.95, 1.95, 1.35);
+                makeFlame(1.55, 4.95, 1.95, 1.35);
+                driverSeatPos.set(0, 3.05, 0.15);
+                driverScale = 1.05;
+            }
+
+            // Place the Character Driver into the seat!
+            const driverMesh = buildDriverCharacter(driverId);
+            driverMesh.position.copy(driverSeatPos);
+            driverMesh.scale.setScalar(driverScale);
+            bodyPivot.add(driverMesh);
+
+            return { root, bodyPivot, wheels, flames, driverMesh };
+        }
+
+        /* ==========================================================================
+           TRACK MATH (Smooth Curves & Gentle Hills from Point A -> Point B)
+           z = 0 is Point A (Start), z = -activeTrackLength is Point B (Finish)
+           ========================================================================== */
+        function getTrackCenterX(z) {
+            const dist = Math.max(0, -z);
+            const len = activeTrackLength;
+            const envelope = Math.min(1, dist / 95) * Math.min(1, Math.max(0, (len - dist) / 110));
+            if (activeMode === 'canyon') {
+                // Sweeping dramatic canyon curves!
+                return (Math.sin(dist * 0.0075) * 44 + Math.sin(dist * 0.017) * 18) * envelope;
+            }
+            return (Math.sin(dist * 0.0085) * 32 + Math.sin(dist * 0.019) * 14) * envelope;
+        }
+
+        function getTrackSlopeX(z) {
+            const dz = 1.0;
+            return (getTrackCenterX(z - dz) - getTrackCenterX(z + dz)) / (2 * dz);
+        }
+
+        function getTrackHeight(z) {
+            const dist = Math.max(0, -z);
+            const len = activeTrackLength;
+            const envelope = Math.min(1, dist / 70) * Math.min(1, Math.max(0, (len - dist) / 90));
+            const amp = activeMode === 'canyon' ? 3.4 : 2.1;
+            return (Math.sin(dist * 0.014) * amp + Math.cos(dist * 0.027) * (amp * 0.45)) * envelope;
+        }
+
+        function getTrackPitch(z) {
+            const dz = 1.5;
+            const dy = getTrackHeight(z - dz) - getTrackHeight(z + dz);
+            return Math.atan2(dy, 2 * dz);
+        }
+
+        /* ==========================================================================
+           3D WORLD, ARENA & CANYON BUILDERS
+           ========================================================================== */
+        function resetWorldContainers() {
+            if (worldGroup) scene.remove(worldGroup);
+            worldGroup = new THREE.Group();
+            roadGroup = new THREE.Group();
+            propsGroup = new THREE.Group();
+            fxGroup = new THREE.Group();
+            worldGroup.add(roadGroup, propsGroup, fxGroup);
+            scene.add(worldGroup);
+
+            collectibleStars = [];
+            boostPads = [];
+            monsterRamps = [];
+            smashCrates = [];
+            crushableCars = [];
+            explosiveBarrels = [];
+            arenaRamps = [];
+            arenaFlames = [];
+            flyingDebris = [];
+            particles = [];
+            floatingBalloons = [];
+        }
+
+        // Helper: Create an animated 3D Flame Jet (used on Arena Pyro Towers & Canyon Torches!)
+        function createFlameJet(scale = 1.0) {
+            const flameGroup = new THREE.Group();
+            const outerMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85 });
+            const midMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            const outer = new THREE.Mesh(new THREE.ConeGeometry(1.6 * scale, 5.2 * scale, 7), outerMat);
+            outer.position.y = 2.6 * scale;
+            flameGroup.add(outer);
+
+            const mid = new THREE.Mesh(new THREE.ConeGeometry(1.1 * scale, 4.0 * scale, 7), midMat);
+            mid.position.y = 2.0 * scale;
+            flameGroup.add(mid);
+
+            const core = new THREE.Mesh(new THREE.ConeGeometry(0.6 * scale, 2.6 * scale, 6), coreMat);
+            core.position.y = 1.3 * scale;
+            flameGroup.add(core);
+
+            flameGroup.userData = { outer, mid, core, phase: Math.random() * Math.PI * 2, baseScale: scale };
+            arenaFlames.push(flameGroup);
+            return flameGroup;
+        }
+
+        // Helper: Build a Colorful Crushable Junk Car for the Monster Truck Arena!
+        function createCrushableCar(x, z, rotY, colorHex) {
+            const car = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.25 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+
+            const lower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.9, 4.6), bodyMat);
+            lower.position.y = 0.72;
+            lower.castShadow = true;
+            car.add(lower);
+
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.75, 2.3), bodyMat);
+            cabin.position.set(0, 1.5, 0.15);
+            cabin.castShadow = true;
+            car.add(cabin);
+
+            const wind = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.52, 2.38), glassMat);
+            wind.position.set(0, 1.48, 0.15);
+            car.add(wind);
+
+            [[-1.25, 0.45, -1.45], [1.25, 0.45, -1.45], [-1.25, 0.45, 1.45], [1.25, 0.45, 1.45]].forEach(p => {
+                const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.32, 10), tireMat);
+                w.rotation.z = Math.PI / 2;
+                w.position.set(p[0], p[1], p[2]);
+                car.add(w);
+            });
+
+            car.position.set(x, 0, z);
+            car.rotation.y = rotY;
+            propsGroup.add(car);
+            crushableCars.push({ mesh: car, x, z, crushed: false, colorHex });
+        }
+
+        // =========================================================================
+        // STAGE 2: MONSTER TRUCK SMASH ARENA (360° Stadium + Flames + Crushables!)
+        // =========================================================================
+        function buildArenaWorld() {
+            resetWorldContainers();
+
+            const R = GAME_CONFIG.arenaRadius;
+
+            // Dramatic Sunset Monster Jam Stadium Sky!
+            scene.background = new THREE.Color(0x312e81); // Deep twilight stadium purple-blue so FLAMES pop!
+            scene.fog = new THREE.Fog(0x312e81, 130, 340);
+
+            // Arena Dirt Floor
+            const floor = new THREE.Mesh(
+                new THREE.CylinderGeometry(R + 3, R + 3, 1.2, 48),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.95 })
+            );
+            floor.position.y = -0.6;
+            floor.receiveShadow = true;
+            roadGroup.add(floor);
+
+            // Outer Stadium Grass Surround
+            const outerGround = new THREE.Mesh(
+                new THREE.PlaneGeometry(500, 500),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 })
+            );
+            outerGround.rotation.x = -Math.PI / 2;
+            outerGround.position.y = -1.2;
+            roadGroup.add(outerGround);
+
+            // Painted Dirt Rings & Center Star Decal on Arena Floor
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide });
+            [22, 48].forEach(rad => {
+                const ring = new THREE.Mesh(new THREE.RingGeometry(rad - 0.8, rad + 0.8, 40), ringMat);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.y = 0.06;
+                roadGroup.add(ring);
+            });
+
+            // Cushioned Arena Stadium Walls + Tiered Bleachers + Giant Pyro Flame Towers!
+            const wallCount = 32;
+            const wallMatA = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 });
+            const wallMatB = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+            const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+            const crowdColors = [0x38bdf8, 0xf472b6, 0x4ade80, 0xfacc15, 0xf97316];
+
+            for (let i = 0; i < wallCount; i++) {
+                const angle = (i / wallCount) * Math.PI * 2;
+                const wx = Math.sin(angle) * (R + 1.5);
+                const wz = Math.cos(angle) * (R + 1.5);
+                const segW = (2 * Math.PI * (R + 1.5)) / wallCount + 0.6;
+
+                // Bouncy Inner Arena Wall
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(segW, 3.6, 2.2), i % 2 === 0 ? wallMatA : wallMatB);
+                wall.position.set(wx, 1.8, wz);
+                wall.rotation.y = angle;
+                wall.castShadow = true;
+                propsGroup.add(wall);
+
+                // Tiered Stadium Stands behind wall
+                for (let tier = 0; tier < 3; tier++) {
+                    const tr = R + 6 + tier * 5.2;
+                    const stand = new THREE.Mesh(new THREE.BoxGeometry(segW + 1.8, 3.2, 4.8), standMat);
+                    stand.position.set(Math.sin(angle) * tr, 3.2 + tier * 3.2, Math.cos(angle) * tr);
+                    stand.rotation.y = angle;
+                    propsGroup.add(stand);
+
+                    // Cheerful colorful stadium crowd blocks!
+                    const fan = new THREE.Mesh(
+                        new THREE.BoxGeometry(segW * 0.75, 1.3, 1.4),
+                        new THREE.MeshBasicMaterial({ color: crowdColors[(i + tier) % crowdColors.length] })
+                    );
+                    fan.position.set(Math.sin(angle) * (tr - 0.8), 5.3 + tier * 3.2, Math.cos(angle) * (tr - 0.8));
+                    fan.rotation.y = angle;
+                    propsGroup.add(fan);
+                }
+
+                // Every 4th segment: GIANT PYRO FLAME TOWER & Stadium Floodlight!
+                if (i % 4 === 0) {
+                    const pr = R + 3.2;
+                    const px = Math.sin(angle) * pr;
+                    const pz = Math.cos(angle) * pr;
+
+                    const tower = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.1, 1.5, 9.5, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 })
+                    );
+                    tower.position.set(px, 4.75, pz);
+                    propsGroup.add(tower);
+
+                    const burner = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.7, 1.2, 1.2, 8),
+                        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.4 })
+                    );
+                    burner.position.set(px, 9.8, pz);
+                    propsGroup.add(burner);
+
+                    // Roaring Animated 3D Flame Jet on top!
+                    const flame = createFlameJet(1.75);
+                    flame.position.set(px, 10.2, pz);
+                    propsGroup.add(flame);
+
+                    // Warm glow light on 4 main towers
+                    if (i % 8 === 0) {
+                        const pt = new THREE.PointLight(0xf97316, 1.4, 55);
+                        pt.position.set(px, 13, pz);
+                        propsGroup.add(pt);
+                    }
+                }
+            }
+
+            // Centerpiece MEGA JUMP RAMP with Twin Flame Cauldron Posts!
+            const rampMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+            const centerMound = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 12.5, 3.6, 12), rampMat);
+            centerMound.position.set(0, 1.5, 0);
+            centerMound.castShadow = true;
+            propsGroup.add(centerMound);
+            arenaRamps.push({ x: 0, z: 0, radius: 11.5, boostVy: 25 });
+
+            // 4 Flame Cauldrons framing the center mega-jump!
+            [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(p => {
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.85, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                pot.position.set(p[0], 1.0, p[1]);
+                propsGroup.add(pot);
+                const f = createFlameJet(0.95);
+                f.position.set(p[0], 1.9, p[1]);
+                propsGroup.add(f);
+            });
+
+            // 4 Outer Jump Ramps around the arena
+            [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(ang => {
+                const rx = Math.sin(ang) * 44;
+                const rz = Math.cos(ang) * 44;
+                const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.5, 2.4, 9.5), rampMat);
+                ramp.position.set(rx, 0.85, rz);
+                ramp.rotation.y = ang + Math.PI / 2;
+                ramp.rotation.x = 0.22;
+                ramp.castShadow = true;
+                propsGroup.add(ramp);
+                arenaRamps.push({ x: rx, z: rz, radius: 6.5, boostVy: 22 });
+            });
+
+            // CRUSHABLE JUNK CAR ROWS! (3 iconic monster-truck rows of 3 cars each = 9 crushable cars!)
+            const junkColors = [0xf472b6, 0x38bdf8, 0xfacc15, 0xa855f7, 0x4ade80, 0xef4444];
+            const carRows = [
+                { cx: -28, cz: -14, rot: 0.4 },
+                { cx: 28,  cz: -14, rot: -0.4 },
+                { cx: 0,   cz: 36,  rot: 0 }
+            ];
+            carRows.forEach((row, rIdx) => {
+                for (let c = -1; c <= 1; c++) {
+                    const ox = Math.cos(row.rot) * (c * 3.3);
+                    const oz = -Math.sin(row.rot) * (c * 3.3);
+                    createCrushableCar(row.cx + ox, row.cz + oz, row.rot, junkColors[(rIdx * 3 + c + 1) % junkColors.length]);
+                }
+            });
+
+            // CRUSHABLE CRATE PYRAMIDS & EXPLOSIVE FLAME BARRELS!
+            const crateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+            const crateTrimMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 });
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+            const barrelStripe = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+            const crateSpots = [
+                [-34, 24], [34, 24], [-22, -40], [22, -40], [-48, 0], [48, 0]
+            ];
+            crateSpots.forEach(pt => {
+                [[-1.05, 0.95, 0], [1.05, 0.95, 0], [0, 2.75, 0]].forEach(o => {
+                    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.85, 1.85), crateMat);
+                    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.35, 1.92), crateTrimMat);
+                    crate.add(trim);
+                    crate.position.set(pt[0] + o[0], o[1], pt[1] + o[2]);
+                    crate.castShadow = true;
+                    propsGroup.add(crate);
+                    smashCrates.push({ mesh: crate, x: pt[0] + o[0], y: o[1], z: pt[1] + o[2], smashed: false });
+                });
+            });
+
+            // Explosive Fire Barrels scattered around for awesome mini fireballs!
+            const barrelSpots = [
+                [-16, 18], [16, 18], [-38, -28], [38, -28], [0, -34], [-26, 42], [26, 42]
+            ];
+            barrelSpots.forEach(pt => {
+                const b = new THREE.Group();
+                const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 2.3, 12), barrelMat);
+                cyl.position.y = 1.15;
+                cyl.castShadow = true;
+                b.add(cyl);
+                const band = new THREE.Mesh(new THREE.CylinderGeometry(0.99, 0.99, 0.45, 12), barrelStripe);
+                band.position.y = 1.15;
+                b.add(band);
+                b.position.set(pt[0], 0, pt[1]);
+                propsGroup.add(b);
+                explosiveBarrels.push({ mesh: b, x: pt[0], z: pt[1], exploded: false });
+            });
+
+            // Giant Spinning Stars floating around the Arena!
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5, roughness: 0.25 });
+            for (let i = 0; i < 12; i++) {
+                const ang = (i / 12) * Math.PI * 2;
+                const dist = (i % 2 === 0) ? 24 : 52;
+                const sx = Math.sin(ang) * dist;
+                const sz = Math.cos(ang) * dist;
+                const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), starMat);
+                star.position.set(sx, 2.3, sz);
+                star.scale.set(1, 1.25, 0.55);
+                propsGroup.add(star);
+                collectibleStars.push({ mesh: star, x: sx, y: 2.3, z: sz, collected: false });
+            }
+        }
+
+        // =========================================================================
+        // STAGE 1 (TOYLAND SPEEDWAY) & STAGE 3 (CANYON "RACE TO THE PARTY!")
+        // =========================================================================
+        function buildWorldForMode(mode) {
+            if (mode === 'arena') {
+                buildArenaWorld();
+                return;
+            }
+
+            resetWorldContainers();
+
+            const isCanyon = mode === 'canyon';
+            activeTrackLength = isCanyon ? GAME_CONFIG.canyonTrackLength : GAME_CONFIG.trackLength;
+            activeRoadWidth = isCanyon ? GAME_CONFIG.canyonRoadWidth : GAME_CONFIG.roadWidth;
+
+            // Sky & Fog Colors
+            const skyColor = isCanyon ? 0xfb923c : 0x60a5fa; // Golden Red-Rock Sunset vs Bright Toyland Blue!
+            scene.background = new THREE.Color(skyColor);
+            scene.fog = new THREE.Fog(skyColor, 150, 440);
+
+            // Ground Plane
+            const groundGeo = new THREE.PlaneGeometry(1800, activeTrackLength + 900);
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: isCanyon ? 0xc2410c : 0x4ade80,
+                roughness: 0.95
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.set(0, -4.5, -activeTrackLength / 2);
+            ground.receiveShadow = true;
+            worldGroup.add(ground);
+
+            // Build Continuous 3D Road Ribbon
+            const segments = 240;
+            const zStart = 45;
+            const zEnd = -(activeTrackLength + 100);
+            const halfW = activeRoadWidth / 2;
+
+            const roadPositions = [];
+            const roadIndices = [];
+            const curbLPositions = [];
+            const curbRPositions = [];
+
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const z = zStart + (zEnd - zStart) * t;
+                const cx = getTrackCenterX(z);
+                const cy = getTrackHeight(z);
+
+                roadPositions.push(cx - halfW, cy, z);
+                roadPositions.push(cx + halfW, cy, z);
+
+                curbLPositions.push(cx - halfW - 1.9, cy + 0.16, z);
+                curbLPositions.push(cx - halfW, cy + 0.16, z);
+
+                curbRPositions.push(cx + halfW, cy + 0.16, z);
+                curbRPositions.push(cx + halfW + 1.9, cy + 0.16, z);
+
+                if (i < segments) {
+                    const a = i * 2;
+                    const b = a + 1;
+                    const c = a + 2;
+                    const d = a + 3;
+                    roadIndices.push(a, b, c, b, d, c);
+                }
+            }
+
+            const roadGeo = new THREE.BufferGeometry();
+            roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3));
+            roadGeo.setIndex(roadIndices);
+            roadGeo.computeVertexNormals();
+            const roadMat = new THREE.MeshStandardMaterial({
+                color: isCanyon ? 0x9a3412 : 0x334155,
+                roughness: 0.85,
+                side: THREE.DoubleSide
+            });
+            const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+            roadMesh.receiveShadow = true;
+            roadGroup.add(roadMesh);
+
+            // Side Curbs
+            const curbMat = new THREE.MeshStandardMaterial({
+                color: isCanyon ? 0xf59e0b : 0xef4444,
+                roughness: 0.6,
+                side: THREE.DoubleSide
+            });
+            [curbLPositions, curbRPositions].forEach(arr => {
+                const cGeo = new THREE.BufferGeometry();
+                cGeo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+                cGeo.setIndex(roadIndices);
+                cGeo.computeVertexNormals();
+                roadGroup.add(new THREE.Mesh(cGeo, curbMat));
+            });
+
+            // Road Center Lines & Side Posts
+            const dashGeo = new THREE.BoxGeometry(0.65, 0.08, 4.5);
+            const dashMat = new THREE.MeshBasicMaterial({ color: isCanyon ? 0xfde68a : 0xfacc15 });
+            const postGeo = new THREE.CylinderGeometry(0.32, 0.32, 2.2, 8);
+            const postMatA = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+            const postMatB = new THREE.MeshStandardMaterial({ color: isCanyon ? 0xf97316 : 0xef4444, roughness: 0.5 });
+
+            for (let dist = 10; dist < activeTrackLength; dist += 12) {
+                const z = -dist;
+                const cx = getTrackCenterX(z);
+                const cy = getTrackHeight(z);
+                const pitch = getTrackPitch(z);
+
+                const dash = new THREE.Mesh(dashGeo, dashMat);
+                dash.position.set(cx, cy + 0.06, z);
+                dash.rotation.x = pitch;
+                roadGroup.add(dash);
+
+                if (dist % 24 < 12) {
+                    const pMat = (Math.floor(dist / 24) % 2 === 0) ? postMatA : postMatB;
+                    [-halfW - 2.4, halfW + 2.4].forEach(ox => {
+                        const post = new THREE.Mesh(postGeo, pMat);
+                        post.position.set(cx + ox, cy + 1.0, z);
+                        propsGroup.add(post);
+                    });
+                }
+            }
+
+            // Build Point A (START) Arch and Point B (FINISH / GRAND PARTY PLAZA!) Arch
+            buildArch(0, false, isCanyon);
+            buildArch(-activeTrackLength, true, isCanyon);
+
+            // Populate Scenery (Toyland Trees OR Towering Red-Rock Canyon Cliffs & Arches!)
+            buildScenery(isCanyon);
+
+            // Populate Fun Interactive Track Toys
+            populateTrackToys(isCanyon);
+        }
+
+        function buildArch(zPos, isFinish, isCanyon) {
+            const arch = new THREE.Group();
+            const cx = getTrackCenterX(zPos);
+            const cy = getTrackHeight(zPos);
+            const halfW = activeRoadWidth / 2 + 2.6;
+
+            const pillarMat = new THREE.MeshStandardMaterial({ color: isFinish ? 0xfacc15 : 0x38bdf8, roughness: 0.35 });
+            const bannerMat = new THREE.MeshStandardMaterial({ color: isFinish ? 0xec4899 : 0x22c55e, roughness: 0.4 });
+
+            [-halfW, halfW].forEach(x => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, 14, 12), pillarMat);
+                pillar.position.set(x, 7, 0);
+                pillar.castShadow = true;
+                arch.add(pillar);
+
+                const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.9), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xca8a04, emissiveIntensity: 0.4 }));
+                orb.position.set(x, 15.2, 0);
+                arch.add(orb);
+            });
+
+            const banner = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 2.4, 3.4, 1.5), bannerMat);
+            banner.position.set(0, 12.2, 0);
+            banner.castShadow = true;
+            arch.add(banner);
+
+            const blackMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const squares = 16;
+            const sqW = (halfW * 2) / squares;
+            for (let i = 0; i < squares; i++) {
+                for (let row = 0; row < 2; row++) {
+                    const sq = new THREE.Mesh(
+                        new THREE.BoxGeometry(sqW, 0.1, 1.8),
+                        (i + row) % 2 === 0 ? whiteMat : blackMat
+                    );
+                    sq.position.set(-halfW + sqW * (i + 0.5), 0.08, -0.9 + row * 1.8);
+                    arch.add(sq);
+                }
+                const bSq = new THREE.Mesh(
+                    new THREE.BoxGeometry(sqW, 0.78, 1.6),
+                    i % 2 === 0 ? whiteMat : blackMat
+                );
+                bSq.position.set(-halfW + sqW * (i + 0.5), 10.5, 0);
+                arch.add(bSq);
+            }
+
+            // Giant Birthday Cake + Extra Party Presents & Flames at the Canyon Party Finish!
+            if (isFinish) {
+                const cakeScale = isCanyon ? 1.45 : 1.0;
+                const cakeGroup = new THREE.Group();
+                const cakeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 2.2, 16), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+                cakeGroup.add(cakeBase);
+                const frosting = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.35, 0.65, 16), whiteMat);
+                frosting.position.y = 1.0;
+                cakeGroup.add(frosting);
+                [-1.3, -0.45, 0.45, 1.3].forEach(cxCandle => {
+                    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                    candle.position.set(cxCandle, 2.2, 0);
+                    cakeGroup.add(candle);
+                    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+                    flame.position.set(cxCandle, 3.4, 0);
+                    cakeGroup.add(flame);
+                });
+                cakeGroup.position.set(0, 15.2, 0);
+                cakeGroup.scale.setScalar(cakeScale);
+                arch.add(cakeGroup);
+
+                // Extra Birthday Party Presents & Festive Flame Torches lining the Canyon Party Plaza!
+                if (isCanyon) {
+                    const giftColors = [0x38bdf8, 0x4ade80, 0xfacc15, 0xc084fc, 0xef4444];
+                    for (let g = 0; g < 6; g++) {
+                        [-1, 1].forEach(side => {
+                            const gift = new THREE.Mesh(
+                                new THREE.BoxGeometry(3.2, 3.2, 3.2),
+                                new THREE.MeshStandardMaterial({ color: giftColors[(g + (side > 0 ? 2 : 0)) % giftColors.length], roughness: 0.4 })
+                            );
+                            const ribbon = new THREE.Mesh(new THREE.BoxGeometry(3.3, 3.3, 0.6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+                            gift.add(ribbon);
+                            gift.position.set(side * (halfW + 3.8), 1.6, -10 - g * 10);
+                            arch.add(gift);
+                        });
+                    }
+                    [-halfW - 1, halfW + 1].forEach(x => {
+                        const f = createFlameJet(1.2);
+                        f.position.set(x, 15.6, 0);
+                        arch.add(f);
+                    });
+                }
+            }
+
+            arch.position.set(cx, cy, zPos);
+            propsGroup.add(arch);
+        }
+
+        function buildScenery(isCanyon) {
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+            const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+            const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 });
+            const cliffLowMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.92 });
+            const cliffMidMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.9 });
+            const cliffTopMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.88 });
+            const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+            const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+            const balloonColors = [0xef4444, 0xfacc15, 0x38bdf8, 0xf472b6, 0xa855f7, 0x4ade80];
+
+            for (let dist = -20; dist < activeTrackLength + 90; dist += 26) {
+                const z = -dist;
+                const cx = getTrackCenterX(z);
+                const cy = getTrackHeight(z);
+
+                [-1, 1].forEach(side => {
+                    if (isCanyon) {
+                        // TOWERING LAYERED RED-ROCK CANYON WALLS!
+                        const wallOffset = (activeRoadWidth / 2) + 16 + ((dist * 7) % 10);
+                        const wx = cx + side * wallOffset;
+                        const h = 22 + ((dist * 13 + side * 5) % 24);
+
+                        const mesaBase = new THREE.Mesh(new THREE.BoxGeometry(22, h, 28), cliffLowMat);
+                        mesaBase.position.set(wx, cy + h / 2 - 4, z);
+                        propsGroup.add(mesaBase);
+
+                        const mesaMid = new THREE.Mesh(new THREE.BoxGeometry(16, h * 0.45, 22), cliffMidMat);
+                        mesaMid.position.set(wx + side * 3, cy + h + h * 0.2 - 4, z);
+                        propsGroup.add(mesaMid);
+
+                        const mesaCap = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 16), cliffTopMat);
+                        mesaCap.position.set(wx + side * 4, cy + h + h * 0.45 - 2, z);
+                        propsGroup.add(mesaCap);
+
+                        // Cute Saguaro Cacti near the canyon road edge!
+                        if (dist % 52 === 0) {
+                            const cactus = new THREE.Group();
+                            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 5.5, 8), cactusMat);
+                            stem.position.y = 2.75;
+                            cactus.add(stem);
+                            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.4, 7), cactusMat);
+                            armL.position.set(-1.1, 3.3, 0);
+                            armL.rotation.z = 0.45;
+                            cactus.add(armL);
+                            const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.2, 7), cactusMat);
+                            armR.position.set(1.05, 2.6, 0);
+                            armR.rotation.z = -0.45;
+                            cactus.add(armR);
+                            cactus.position.set(cx + side * (activeRoadWidth / 2 + 5.5), cy - 0.5, z);
+                            propsGroup.add(cactus);
+                        }
+                    } else {
+                        // Cheerful Toyland Trees
+                        const offset = (activeRoadWidth / 2) + 9 + ((dist * 17) % 24);
+                        const x = cx + side * offset;
+                        const tree = new THREE.Group();
+                        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 4.2, 8), trunkMat);
+                        trunk.position.y = 2.1;
+                        tree.add(trunk);
+                        const crown = new THREE.Mesh(
+                            (dist % 52 === 0) ? new THREE.SphereGeometry(3.1, 10, 10) : new THREE.ConeGeometry(3.2, 6.5, 8),
+                            (side > 0) ? leafMat1 : leafMat2
+                        );
+                        crown.position.y = (dist % 52 === 0) ? 5.6 : 6.4;
+                        crown.castShadow = true;
+                        tree.add(crown);
+                        tree.position.set(x, cy - 1.2, z);
+                        propsGroup.add(tree);
+                    }
+
+                    // Festive Birthday Balloons pointing the way to the Party!
+                    if (dist % 78 === 0 && dist > 0) {
+                        const bColor = balloonColors[Math.abs(dist + side) % balloonColors.length];
+                        const bGroup = new THREE.Group();
+                        const sphere = new THREE.Mesh(
+                            new THREE.SphereGeometry(2.1, 12, 12),
+                            new THREE.MeshStandardMaterial({ color: bColor, roughness: 0.25, metalness: 0.1 })
+                        );
+                        sphere.scale.y = 1.18;
+                        bGroup.add(sphere);
+                        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6.5, 4), cloudMat);
+                        str.position.y = -4.5;
+                        bGroup.add(str);
+                        bGroup.position.set(cx + side * (activeRoadWidth / 2 + 5.2), cy + 8.5, z);
+                        bGroup.userData = { baseY: cy + 8.5, phase: dist * 0.1 + side };
+                        propsGroup.add(bGroup);
+                        floatingBalloons.push(bGroup);
+                    }
+                });
+
+                // GIANT NATURAL STONE CANYON ARCHES spanning right over the road!
+                if (isCanyon && dist > 120 && dist < activeTrackLength - 120 && dist % 260 < 26) {
+                    const archSpan = activeRoadWidth + 14;
+                    const stoneArch = new THREE.Group();
+                    const bridge = new THREE.Mesh(new THREE.BoxGeometry(archSpan, 6.5, 11), cliffMidMat);
+                    bridge.position.y = 21;
+                    stoneArch.add(bridge);
+                    [-archSpan / 2 + 2, archSpan / 2 - 2].forEach(lx => {
+                        const leg = new THREE.Mesh(new THREE.BoxGeometry(7, 23, 12), cliffLowMat);
+                        leg.position.set(lx, 10, 0);
+                        stoneArch.add(leg);
+                    });
+                    stoneArch.position.set(cx, cy, z);
+                    propsGroup.add(stoneArch);
+                }
+
+                // Fluffy Clouds
+                if (dist % 78 === 0) {
+                    const cloud = new THREE.Group();
+                    [[-3, 0, 0, 3.2], [0, 1.2, 0, 4.2], [3.4, -0.2, 0.5, 3.0]].forEach(c => {
+                        const puff = new THREE.Mesh(new THREE.SphereGeometry(c[3], 8, 8), cloudMat);
+                        puff.position.set(c[0], c[1], c[2]);
+                        cloud.add(puff);
+                    });
+                    cloud.position.set(cx + ((dist % 156 === 0) ? -48 : 48), 44 + (dist % 12), z);
+                    propsGroup.add(cloud);
+                }
+            }
+        }
+
+        function populateTrackToys(isCanyon) {
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.4 });
+            const padMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+            const padArrowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const rampMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+            const crateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+            const crateTrimMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 });
+
+            // 1. Giant Spinning Collectible Stars
+            for (let dist = 48; dist < activeTrackLength - 45; dist += 40) {
+                const z = -dist;
+                const lane = ((Math.floor(dist / 40) % 3) - 1) * (isCanyon ? 7.5 : 5.8);
+                const cx = getTrackCenterX(z) + lane;
+                const cy = getTrackHeight(z) + 1.85;
+
+                const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.35, 0), starMat);
+                star.position.set(cx, cy, z);
+                star.scale.set(1, 1.25, 0.55);
+                propsGroup.add(star);
+                collectibleStars.push({ mesh: star, x: cx, y: cy, z: z, collected: false });
+            }
+
+            // 2. Glowing Speed Boost Pads
+            for (let dist = 90; dist < activeTrackLength - 90; dist += 130) {
+                const z = -dist;
+                const lane = ((Math.floor(dist / 130) % 2 === 0) ? -5.5 : 5.5);
+                const cx = getTrackCenterX(z) + lane;
+                const cy = getTrackHeight(z) + 0.14;
+
+                const padGroup = new THREE.Group();
+                const base = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.12, 9.2), padMat);
+                padGroup.add(base);
+                for (let c = -1; c <= 1; c++) {
+                    const chev = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 3), padArrowMat);
+                    chev.rotation.x = -Math.PI / 2;
+                    chev.position.set(0, 0.12, c * 2.5);
+                    padGroup.add(chev);
+                }
+                padGroup.position.set(cx, cy, z);
+                padGroup.rotation.x = getTrackPitch(z);
+                propsGroup.add(padGroup);
+                boostPads.push({ mesh: padGroup, x: cx, z: z, cooldown: 0 });
+            }
+
+            // 3. Canyon Extras: Fun Jump Ramps & Smashable Canyon Crates for ALL 4 Racers!
+            if (isCanyon) {
+                for (let dist = 160; dist < activeTrackLength - 130; dist += 210) {
+                    const z = -dist;
+                    const cx = getTrackCenterX(z);
+                    const cy = getTrackHeight(z);
+                    const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.5, 2.0, 9.5), rampMat);
+                    ramp.position.set(cx, cy + 0.55, z);
+                    ramp.rotation.x = 0.20;
+                    ramp.castShadow = true;
+                    propsGroup.add(ramp);
+                    monsterRamps.push({ x: cx, z: z, width: 8.5, length: 9.5 });
+                }
+
+                for (let dist = 110; dist < activeTrackLength - 90; dist += 145) {
+                    const z = -dist;
+                    const lane = ((Math.floor(dist / 145) % 2 === 0) ? 7.5 : -7.5);
+                    const cx = getTrackCenterX(z) + lane;
+                    const cy = getTrackHeight(z);
+
+                    [[-1.05, 0.9, 0], [1.05, 0.9, 0], [0, 2.65, 0]].forEach(o => {
+                        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.85, 1.85), crateMat);
+                        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.35, 1.92), crateTrimMat);
+                        crate.add(trim);
+                        crate.position.set(cx + o[0], cy + o[1], z + o[2]);
+                        crate.castShadow = true;
+                        propsGroup.add(crate);
+                        smashCrates.push({ mesh: crate, x: cx + o[0], y: cy + o[1], z: z + o[2], smashed: false });
+                    });
+                }
+            }
+        }
+
+        /* ==========================================================================
+           TITLE / GARAGE 3D SHOWCASE SETUP
+           ========================================================================== */
+        function buildGarageShowcase() {
+            if (garageGroup) scene.remove(garageGroup);
+            garageGroup = new THREE.Group();
+            garagePreviewRacers = [];
+            arenaFlames = [];
+
+            const bgHex = isAdventureFlow
+                ? 0x38bdf8
+                : (selectedMode === 'arena' ? 0x312e81 : selectedMode === 'canyon' ? 0xfb923c : 0x38bdf8);
+            scene.background = new THREE.Color(bgHex);
+            scene.fog = new THREE.Fog(bgHex, 45, 160);
+
+            const floor = new THREE.Mesh(
+                new THREE.CylinderGeometry(52, 52, 1, 36),
+                new THREE.MeshStandardMaterial({ color: isAdventureFlow ? 0x22c55e : (selectedMode === 'arena' ? 0x92400e : 0x22c55e), roughness: 0.9 })
+            );
+            floor.position.y = -0.6;
+            floor.receiveShadow = true;
+            garageGroup.add(floor);
+
+            if (isAdventureFlow) {
+                // SHOW ALL 4 BIRTHDAY BUDDIES TOGETHER ON THE PARTY STAGE!
+                const stage = new THREE.Mesh(
+                    new THREE.CylinderGeometry(11.5, 12.2, 0.65, 36),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.25, roughness: 0.35 })
+                );
+                stage.receiveShadow = true;
+                garageGroup.add(stage);
+
+                const crew = [
+                    { v: 'racecar', d: 'tink',   x: -5.4, z: 2.2,  rot: 0.22 },
+                    { v: 'muscle',  d: 'burdy',  x: 5.4,  z: 2.2,  rot: -0.22 },
+                    { v: 'monster', d: 'fofum',  x: -3.6, z: -3.2, rot: 0.14 },
+                    { v: 'monster', d: 'sparky', x: 3.6,  z: -3.2, rot: -0.14 }
+                ];
+                crew.forEach(c => {
+                    const r = buildVehicle(c.v, c.d);
+                    r.root.position.set(c.x, 0.32, c.z);
+                    r.root.rotation.y = Math.PI + c.rot; // Face the camera cheerfully!
+                    garageGroup.add(r.root);
+                    garagePreviewRacers.push(r);
+                });
+
+                // Twin celebratory flame torches behind the monster trucks!
+                [-8.5, 8.5].forEach(tx => {
+                    const f = createFlameJet(0.95);
+                    f.position.set(tx, 0.3, -6.5);
+                    garageGroup.add(f);
+                });
+            } else {
+                // Single-car rotating turntable for Dad's Free Pick Mode
+                const pedestal = new THREE.Mesh(
+                    new THREE.CylinderGeometry(5.6, 6.2, 0.65, 28),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.25, roughness: 0.35 })
+                );
+                pedestal.receiveShadow = true;
+                garageGroup.add(pedestal);
+
+                const vType = selectedMode === 'arena' ? 'monster' : selectedCar;
+                const dId = selectedMode === 'arena' ? selectedMonster : selectedDriver;
+                const r = buildVehicle(vType, dId);
+                r.root.position.set(0, 0.32, 0);
+                garageGroup.add(r.root);
+                garagePreviewRacers.push(r);
+            }
+
+            scene.add(garageGroup);
+        }
+
+        /* ==========================================================================
+           RACER CREATION & PHYSICS LOGIC (TRACK + 360° ARENA)
+           ========================================================================== */
+        function createRacerEntity(vehicleType, driverId, isPlayer, startX, startZ, startHeading = 0) {
+            const visual = buildVehicle(vehicleType, driverId);
+            const yStart = activeMode === 'arena' ? 0 : getTrackHeight(startZ);
+
+            visual.root.position.set(startX, yStart, startZ);
+            visual.root.rotation.y = startHeading;
+            worldGroup.add(visual.root);
+
+            let maxSpeed = GAME_CONFIG.raceCarMaxSpeed;
+            if (vehicleType === 'muscle') maxSpeed = GAME_CONFIG.muscleCarMaxSpeed;
+            if (vehicleType === 'monster') maxSpeed = activeMode === 'arena' ? GAME_CONFIG.arenaTruckMaxSpeed : GAME_CONFIG.monsterTruckMaxSpeed;
+
+            return {
+                visual,
+                vehicleType,
+                driverId,
+                isPlayer,
+                x: startX,
+                y: yStart,
+                z: startZ,
+                vy: 0,
+                speed: 0,
+                maxSpeed,
+                heading: startHeading,
+                boostFuel: 100,
+                boostTimer: 0,
+                roarAnimTimer: 0,
+                grounded: true,
+                finished: false,
+                aiLaneOffset: startX,
+                aiRoamAngle: Math.random() * Math.PI * 2,
+                aiTurnTimer: 1 + Math.random() * 2
+            };
+        }
+
+        function getDriverMeta(driverId) {
+            const map = {
+                tink:   { name: 'Tink',   emoji: '🐶', shout: 'ARF! ARF! 🐶',    btnLabel: 'BARK!' },
+                burdy:  { name: 'Burdy',  emoji: '🐉', shout: 'WHOOSH! 🔥🐉',    btnLabel: 'FIRE!' },
+                fofum:  { name: 'Fo Fum', emoji: '🦖', shout: 'ROOOAAAR! 🦖',    btnLabel: 'ROAR!' },
+                sparky: { name: 'Sparky', emoji: '⚡', shout: 'ZAP-CHIRP! ⚡',   btnLabel: 'ZAP!' }
+            };
+            return map[driverId] || map.tink;
+        }
+
+        /* ==========================================================================
+           PARTICLES, DEBRIS & BIRTHDAY FIREWORKS
+           ========================================================================== */
+        function spawnBurst(pos, colorHex, count, speedMult = 1) {
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const geo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.copy(pos);
+                fxGroup.add(m);
+                particles.push({
+                    mesh: m,
+                    vx: (Math.random() - 0.5) * 14 * speedMult,
+                    vy: (Math.random() * 10 + 4) * speedMult,
+                    vz: (Math.random() - 0.5) * 14 * speedMult,
+                    life: 0.7 + Math.random() * 0.5
+                });
+            }
+        }
+
+        function spawnBirthdayFirework(centerPos) {
+            const colors = [0xef4444, 0xfacc15, 0x38bdf8, 0xf472b6, 0x4ade80, 0xc084fc];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const origin = new THREE.Vector3(
+                centerPos.x + (Math.random() - 0.5) * 32,
+                centerPos.y + 12 + Math.random() * 12,
+                centerPos.z + (Math.random() - 0.5) * 24
+            );
+            spawnBurst(origin, color, 20, 1.8);
+        }
+
+        function updateFX(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.vy -= 22 * dt;
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.mesh.rotation.x += 6 * dt;
+                p.mesh.rotation.y += 5 * dt;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                if (p.life <= 0) {
+                    fxGroup.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            for (let i = flyingDebris.length - 1; i >= 0; i--) {
+                const d = flyingDebris[i];
+                d.life -= dt;
+                d.vy -= 30 * dt;
+                d.mesh.position.x += d.vx * dt;
+                d.mesh.position.y += d.vy * dt;
+                d.mesh.position.z += d.vz * dt;
+                d.mesh.rotation.x += d.rx * dt;
+                d.mesh.rotation.y += d.ry * dt;
+                if (d.life <= 0) {
+                    propsGroup.remove(d.mesh);
+                    flyingDebris.splice(i, 1);
+                }
+            }
+
+            const now = clock.elapsedTime;
+            // Animate roaring 3D Stadium & Party Flames!
+            arenaFlames.forEach(f => {
+                const u = f.userData;
+                const flicker = 0.85 + Math.sin(now * 18 + u.phase) * 0.22 + Math.cos(now * 29 + u.phase) * 0.12;
+                u.outer.scale.set(0.95 + Math.sin(now * 14 + u.phase) * 0.1, flicker, 0.95 + Math.cos(now * 14 + u.phase) * 0.1);
+                u.mid.scale.set(1, flicker * 1.08, 1);
+                u.core.scale.set(1, flicker * 0.95, 1);
+                f.rotation.y = now * 3.5 + u.phase;
+            });
+
+            floatingBalloons.forEach(b => {
+                b.position.y = b.userData.baseY + Math.sin(now * 2.2 + b.userData.phase) * 0.85;
+            });
+            collectibleStars.forEach(s => {
+                if (!s.collected) {
+                    s.mesh.rotation.y += dt * 3.2;
+                    s.mesh.position.y = s.y + Math.sin(now * 3.5 + s.z) * 0.35;
+                }
+            });
+        }
+
+        /* ==========================================================================
+           GAME FLOW: 3-STAGE ADVENTURE, START STAGE, PHYSICS & VICTORY
+           ========================================================================== */
+        let bannerTimeout = null;
+        function showBanner(text, durationMs = 1100) {
+            const el = document.getElementById('center-banner');
+            el.textContent = text;
+            el.classList.add('show');
+            if (bannerTimeout) clearTimeout(bannerTimeout);
+            bannerTimeout = setTimeout(() => el.classList.remove('show'), durationMs);
+        }
+
+        function startAdventureFromStage(stageIdx) {
+            isAdventureFlow = true;
+            currentStageIndex = stageIdx % GAME_CONFIG.adventureStages.length;
+            const stage = GAME_CONFIG.adventureStages[currentStageIndex];
+            launchStage(stage.mode, stage.driver, stage.vehicle);
+        }
+
+        function startFreePickStage() {
+            isAdventureFlow = false;
+            const driver = selectedMode === 'arena' ? selectedMonster : selectedDriver;
+            const vehicle = selectedMode === 'arena' ? 'monster' : selectedCar;
+            launchStage(selectedMode, driver, vehicle);
+        }
+
+        function launchStage(mode, pDriver, pVehicle) {
+            SoundFX.init();
+            if (garageGroup) {
+                scene.remove(garageGroup);
+                garageGroup = null;
+            }
+
+            activeMode = mode;
+            buildWorldForMode(mode);
+
+            aiRacers = [];
+            starsCollected = 0;
+            tricksCount = 0;
+            arenaSmashCount = 0;
+            raceElapsedTime = 0;
+            gameplayOrbitYaw = 0;
+
+            if (mode === 'race') {
+                // STAGE 1: Toyland Speedway (Tink vs Burdy!)
+                const rDriver = (pDriver === 'tink') ? 'burdy' : 'tink';
+                const rVehicle = (pVehicle === 'racecar') ? 'muscle' : 'racecar';
+                playerRacer = createRacerEntity(pVehicle, pDriver, true, -4.5, 4);
+                aiRacers.push(createRacerEntity(rVehicle, rDriver, false, 4.5, 4));
+            } else if (mode === 'arena') {
+                // STAGE 2: Monster Truck Smash Arena (Fo Fum & Sparky smashing together!)
+                const buddyDriver = (pDriver === 'fofum') ? 'sparky' : 'fofum';
+                playerRacer = createRacerEntity('monster', pDriver, true, -10, 26, 0);
+                aiRacers.push(createRacerEntity('monster', buddyDriver, false, 14, -22, Math.PI));
+            } else {
+                // STAGE 3: GRAND CANYON "RACE TO THE PARTY!" (ALL FOUR RACERS!)
+                const allRoster = [
+                    { d: 'tink',   v: 'racecar' },
+                    { d: 'burdy',  v: 'muscle' },
+                    { d: 'fofum',  v: 'monster' },
+                    { d: 'sparky', v: 'monster' }
+                ];
+                // Put player on pole lane, and the other 3 buddies right beside them!
+                const lanes = [-10.5, -3.5, 3.5, 10.5];
+                playerRacer = createRacerEntity(pVehicle, pDriver, true, lanes[1], 4);
+                const rivals = allRoster.filter(item => item.d !== pDriver);
+                const rivalLanes = [lanes[0], lanes[2], lanes[3]];
+                rivals.forEach((rv, i) => {
+                    aiRacers.push(createRacerEntity(rv.v, rv.d, false, rivalLanes[i], 4));
+                });
+            }
+
+            // Configure HUD for Stage Type
+            const pMeta = getDriverMeta(pDriver);
+            document.getElementById('pin-player').textContent = pMeta.emoji;
+            document.getElementById('roar-btn-label').textContent = pMeta.btnLabel;
+            document.getElementById('hud-stars').textContent = '0';
+
+            const stageBadge = document.getElementById('hud-stage-badge');
+            if (isAdventureFlow) {
+                stageBadge.textContent = currentStageIndex === 0 ? '🏁 1/3: Speedway'
+                    : currentStageIndex === 1 ? '🔥 2/3: Smash Arena'
+                    : '🏜️ 3/3: Party Canyon!';
+            } else {
+                stageBadge.textContent = mode === 'arena' ? '🔥 Smash Arena' : mode === 'canyon' ? '🏜️ Party Canyon' : '🏁 Speedway';
+            }
+
+            // Show/Hide Rival Pins & Progress Bar Labels
+            const pinIds = ['pin-rival-1', 'pin-rival-2', 'pin-rival-3'];
+            if (mode === 'arena') {
+                document.getElementById('prog-left-label').textContent = '💥 SMASH STUFF!';
+                document.getElementById('prog-right-label').textContent = '🔥 PARTY TIME!';
+                document.getElementById('hud-place').textContent = `0 / ${GAME_CONFIG.arenaSmashGoal} Crushed!`;
+                document.getElementById('pin-player').classList.add('hidden');
+                pinIds.forEach(id => document.getElementById(id).classList.add('hidden'));
+            } else {
+                document.getElementById('prog-left-label').textContent = '🏁 START (A)';
+                document.getElementById('prog-right-label').textContent = mode === 'canyon' ? '🎂 PARTY! (B)' : '🎂 FINISH (B)';
+                document.getElementById('pin-player').classList.remove('hidden');
+                pinIds.forEach((id, idx) => {
+                    const el = document.getElementById(id);
+                    if (aiRacers[idx]) {
+                        el.textContent = getDriverMeta(aiRacers[idx].driverId).emoji;
+                        el.classList.remove('hidden');
+                    } else {
+                        el.classList.add('hidden');
+                    }
+                });
+            }
+
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('hud-screen').classList.remove('hidden');
+
+            gameState = 'COUNTDOWN';
+            countdownTimer = 2.5;
+            lastCountdownInt = 4;
+            updateTouchControlsVisibility();
+        }
+
+        function returnToGarage() {
+            gameState = 'MENU';
+            if (worldGroup) {
+                scene.remove(worldGroup);
+                worldGroup = null;
+            }
+            document.getElementById('hud-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+            syncMenuModeUI();
+            buildGarageShowcase();
+        }
+
+        function triggerPlayerRoar() {
+            if (!playerRacer || roarCooldown > 0) return;
+            roarCooldown = 0.72;
+            playerRacer.roarAnimTimer = 0.65;
+
+            const meta = getDriverMeta(playerRacer.driverId);
+            SoundFX.playCharacterVoice(playerRacer.driverId);
+            showBanner(meta.shout, 750);
+
+            if (playerRacer.vehicleType === 'monster' && playerRacer.grounded) {
+                playerRacer.vy = 14.5;
+                playerRacer.grounded = false;
+                SoundFX.playJump();
+            }
+
+            const sparkColor = playerRacer.driverId === 'burdy' ? 0xf97316
+                : playerRacer.driverId === 'sparky' ? 0x38bdf8
+                : playerRacer.driverId === 'fofum' ? 0x4ade80
+                : 0xf472b6;
+            spawnBurst(
+                new THREE.Vector3(playerRacer.x, playerRacer.y + 3.0, playerRacer.z),
+                sparkColor, 14, 1.0
+            );
+        }
+
+        // =========================================================================
+        // 360° ARENA PHYSICS FOR MONSTER TRUCKS (Impossible to get stuck!)
+        // =========================================================================
+        function updateArenaRacerPhysics(racer, dt, steerInput, wantsGas, wantsBrake, wantsTurbo) {
+            let boosting = false;
+            if (racer.boostTimer > 0) {
+                racer.boostTimer -= dt;
+                boosting = true;
+            } else if (wantsTurbo && racer.boostFuel > 12) {
+                racer.boostFuel = Math.max(0, racer.boostFuel - 34 * dt);
+                boosting = true;
+            } else {
+                racer.boostFuel = Math.min(100, racer.boostFuel + 18 * dt);
+            }
+
+            const targetTop = racer.maxSpeed + (boosting ? GAME_CONFIG.turboBonusSpeed * 0.75 : 0);
+            if (wantsGas) racer.speed += (boosting ? 55 : 34) * dt;
+            else if (wantsBrake) racer.speed -= 42 * dt;
+            else racer.speed -= 20 * dt;
+            racer.speed = Math.max(0, Math.min(targetTop, racer.speed));
+
+            // Turn left/right smoothly in 360 degrees
+            const turnRate = 2.15 * Math.min(1, racer.speed / 12 + 0.45);
+            racer.heading -= steerInput * turnRate * dt;
+
+            // Move forward along heading (-sin, -cos because vehicle nose faces -Z!)
+            const fx = -Math.sin(racer.heading);
+            const fz = -Math.cos(racer.heading);
+            racer.x += fx * racer.speed * dt;
+            racer.z += fz * racer.speed * dt;
+
+            // Kid-Friendly Circular Arena Boundary: smoothly bounce & deflect along the wall!
+            const maxR = GAME_CONFIG.arenaRadius - 3.6;
+            const distFromCenter = Math.hypot(racer.x, racer.z);
+            if (distFromCenter > maxR) {
+                const nx = racer.x / distFromCenter;
+                const nz = racer.z / distFromCenter;
+                racer.x = nx * maxR;
+                racer.z = nz * maxR;
+                // Gently curve truck inward so a 4-year-old never gets pinned against the stadium wall!
+                const inwardAngle = Math.atan2(nx, nz);
+                let diff = inwardAngle - racer.heading;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                racer.heading += Math.sign(diff || 1) * dt * 3.8;
+            }
+
+            // Gravity & Big Arena Ramp Jumps
+            if (!racer.grounded || racer.y > 0.05) {
+                racer.vy -= 36 * dt;
+                racer.y += racer.vy * dt;
+                if (racer.y <= 0) {
+                    racer.y = 0;
+                    racer.vy = 0;
+                    racer.grounded = true;
+                    if (racer.isPlayer) screenShake = Math.max(screenShake, 0.25);
+                }
+            } else {
+                racer.y = 0;
+            }
+
+            // Sync 3D Mesh
+            const vis = racer.visual;
+            vis.root.position.set(racer.x, racer.y, racer.z);
+            vis.root.rotation.y = racer.heading;
+            vis.root.rotation.x = racer.grounded ? 0 : Math.max(-0.4, Math.min(0.45, racer.vy * 0.025));
+
+            vis.bodyPivot.position.y = Math.sin(clock.elapsedTime * (12 + racer.speed * 0.25)) * 0.09;
+            vis.bodyPivot.rotation.z = steerInput * 0.14;
+
+            vis.wheels.forEach((w, idx) => {
+                w.rotation.x -= (racer.speed * dt) / 1.38;
+                if (idx < 2) w.rotation.y = -steerInput * 0.42;
+            });
+
+            vis.flames.forEach(f => {
+                f.visible = boosting;
+                if (boosting) f.scale.y = 0.8 + Math.random() * 0.65;
+            });
+
+            animateDriverCharacter(vis.driverMesh, dt, steerInput, boosting, racer.roarAnimTimer);
+            if (racer.roarAnimTimer > 0) racer.roarAnimTimer -= dt;
+
+            checkArenaInteractions(racer);
+        }
+
+        function registerArenaSmash(isPlayer, bannerText) {
+            if (!isPlayer) return;
+            arenaSmashCount++;
+            tricksCount++;
+            screenShake = Math.max(screenShake, 0.35);
+            if (bannerText) showBanner(bannerText, 750);
+
+            if (arenaSmashCount >= GAME_CONFIG.arenaSmashGoal && gameState === 'RACING') {
+                finishRace(true);
+            }
+        }
+
+        function checkArenaInteractions(racer) {
+            // 1. Arena Jump Ramps
+            if (racer.grounded) {
+                for (let i = 0; i < arenaRamps.length; i++) {
+                    const rm = arenaRamps[i];
+                    if (Math.hypot(racer.x - rm.x, racer.z - rm.z) < rm.radius && racer.speed > 14) {
+                        racer.vy = rm.boostVy;
+                        racer.grounded = false;
+                        if (racer.isPlayer) {
+                            tricksCount++;
+                            SoundFX.playJump();
+                            showBanner('🔥 MEGA JUMP!! 🦖', 850);
+                        }
+                    }
+                }
+            }
+
+            // 2. CRUSHABLE JUNK CARS! (They actually pancake flat!)
+            for (let i = 0; i < crushableCars.length; i++) {
+                const car = crushableCars[i];
+                if (car.crushed) continue;
+                if (Math.hypot(racer.x - car.x, racer.z - car.z) < 4.8) {
+                    car.crushed = true;
+                    car.mesh.scale.set(1.18, 0.28, 1.12); // Pancake squash!
+                    car.mesh.position.y = -0.05;
+                    if (racer.grounded) {
+                        racer.vy = 9.5; // Fun bounce over the crushed car!
+                        racer.grounded = false;
+                    }
+                    SoundFX.playSmash();
+                    spawnBurst(new THREE.Vector3(car.x, 1.5, car.z), car.colorHex, 14, 1.2);
+                    spawnBurst(new THREE.Vector3(car.x, 1.8, car.z), 0xfacc15, 8, 1.3);
+                    registerArenaSmash(racer.isPlayer, '💥 CAR CRUSHED!! 💥');
+                }
+            }
+
+            // 3. EXPLOSIVE FLAME BARRELS!
+            for (let i = 0; i < explosiveBarrels.length; i++) {
+                const b = explosiveBarrels[i];
+                if (b.exploded) continue;
+                if (Math.hypot(racer.x - b.x, racer.z - b.z) < 4.4) {
+                    b.exploded = true;
+                    b.mesh.visible = false;
+                    SoundFX.playSmash();
+                    SoundFX.playBoost();
+                    spawnBurst(new THREE.Vector3(b.x, 1.6, b.z), 0xf97316, 18, 1.5);
+                    spawnBurst(new THREE.Vector3(b.x, 2.2, b.z), 0xfef08a, 12, 1.3);
+                    registerArenaSmash(racer.isPlayer, '🔥 BOOM!! FIRE BLAST! 🔥');
+                }
+            }
+
+            // 4. SMASHABLE CRATE PYRAMIDS!
+            for (let i = 0; i < smashCrates.length; i++) {
+                const c = smashCrates[i];
+                if (c.smashed) continue;
+                if (Math.hypot(racer.x - c.x, racer.z - c.z) < 4.5) {
+                    c.smashed = true;
+                    flyingDebris.push({
+                        mesh: c.mesh,
+                        vx: (Math.random() - 0.5) * 22,
+                        vy: 15 + Math.random() * 10,
+                        vz: (Math.random() - 0.5) * 22,
+                        rx: (Math.random() - 0.5) * 14,
+                        ry: (Math.random() - 0.5) * 14,
+                        life: 1.8
+                    });
+                    SoundFX.playSmash();
+                    spawnBurst(new THREE.Vector3(c.x, c.y, c.z), 0xf59e0b, 8, 1.0);
+                    registerArenaSmash(racer.isPlayer, null);
+                }
+            }
+
+            // 5. Collectible Stars
+            if (racer.isPlayer) {
+                for (let i = 0; i < collectibleStars.length; i++) {
+                    const s = collectibleStars[i];
+                    if (s.collected) continue;
+                    if (Math.hypot(racer.x - s.x, racer.z - s.z) < 4.5) {
+                        s.collected = true;
+                        s.mesh.visible = false;
+                        starsCollected++;
+                        racer.boostFuel = 100;
+                        document.getElementById('hud-stars').textContent = starsCollected;
+                        SoundFX.playStar();
+                        spawnBurst(new THREE.Vector3(s.x, s.y, s.z), 0xfacc15, 10, 1.0);
+                    }
+                }
+            }
+        }
+
+        function updateArenaBuddyAI(buddy, dt) {
+            // Sparky/Fo Fum roams joyfully around the arena, hitting ramps & smashing crates!
+            buddy.aiTurnTimer -= dt;
+            if (buddy.aiTurnTimer <= 0) {
+                buddy.aiTurnTimer = 1.6 + Math.random() * 2.2;
+                buddy.aiRoamAngle = (Math.random() - 0.5) * 1.4;
+            }
+            let steer = buddy.aiRoamAngle;
+            // Steer back toward center if getting close to outer wall
+            const dist = Math.hypot(buddy.x, buddy.z);
+            if (dist > GAME_CONFIG.arenaRadius - 18) {
+                const toCenter = Math.atan2(buddy.x, buddy.z);
+                let diff = toCenter - buddy.heading;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                steer = -Math.max(-1, Math.min(1, diff * 1.5));
+            }
+            updateArenaRacerPhysics(buddy, dt, steer, true, false, false);
+        }
+
+        // =========================================================================
+        // POINT A -> POINT B TRACK PHYSICS (STAGE 1 SPEEDWAY & STAGE 3 CANYON)
+        // =========================================================================
+        function updateRacerPhysics(racer, dt, steerInput, wantsGas, wantsBrake, wantsTurbo) {
+            const roadSlopeX = getTrackSlopeX(racer.z);
+            const maxLateral = activeRoadWidth / 2 - 2.3;
+
+            let boosting = false;
+            if (racer.boostTimer > 0) {
+                racer.boostTimer -= dt;
+                boosting = true;
+            } else if (wantsTurbo && racer.boostFuel > 12) {
+                racer.boostFuel = Math.max(0, racer.boostFuel - 34 * dt);
+                boosting = true;
+            } else {
+                racer.boostFuel = Math.min(100, racer.boostFuel + 16 * dt);
+            }
+
+            const targetTopSpeed = racer.maxSpeed + (boosting ? GAME_CONFIG.turboBonusSpeed : 0);
+
+            if (wantsGas) racer.speed += (boosting ? 65 : 38) * dt;
+            else if (wantsBrake) racer.speed -= 42 * dt;
+            else racer.speed -= 18 * dt;
+            racer.speed = Math.max(0, Math.min(targetTopSpeed, racer.speed));
+
+            racer.z -= racer.speed * dt;
+
+            const curveFollow = roadSlopeX * racer.speed * dt;
+            const steerSpeed = 25 * Math.min(1, racer.speed / 18 + 0.35);
+            racer.x += curveFollow + steerInput * steerSpeed * dt;
+
+            // Bouncy kid-friendly guardrails
+            const offsetFromCenter = racer.x - getTrackCenterX(racer.z);
+            if (offsetFromCenter < -maxLateral) {
+                racer.x = getTrackCenterX(racer.z) - maxLateral + 0.4;
+                racer.heading = -0.08;
+            } else if (offsetFromCenter > maxLateral) {
+                racer.x = getTrackCenterX(racer.z) + maxLateral - 0.4;
+                racer.heading = 0.08;
+            }
+
+            const nextGroundY = getTrackHeight(racer.z);
+            if (!racer.grounded || racer.y > nextGroundY + 0.05) {
+                racer.vy -= 36 * dt;
+                racer.y += racer.vy * dt;
+                if (racer.y <= nextGroundY) {
+                    racer.y = nextGroundY;
+                    racer.vy = 0;
+                    racer.grounded = true;
+                    if (racer.isPlayer) screenShake = Math.max(screenShake, 0.25);
+                }
+            } else {
+                racer.y = nextGroundY;
+            }
+
+            const targetHeading = -steerInput * 0.28 + Math.atan(roadSlopeX) * 0.65;
+            racer.heading += (targetHeading - racer.heading) * Math.min(1, dt * 10);
+
+            const vis = racer.visual;
+            vis.root.position.set(racer.x, racer.y, racer.z);
+            vis.root.rotation.y = racer.heading;
+            vis.root.rotation.x = racer.grounded ? getTrackPitch(racer.z) : Math.max(-0.4, Math.min(0.45, racer.vy * 0.025));
+
+            const bounce = Math.sin(clock.elapsedTime * (12 + racer.speed * 0.25)) * (racer.vehicleType === 'monster' ? 0.09 : 0.035);
+            vis.bodyPivot.position.y = bounce;
+            vis.bodyPivot.rotation.z = steerInput * (racer.vehicleType === 'monster' ? 0.14 : 0.08);
+
+            const wheelRadius = racer.vehicleType === 'monster' ? 1.38 : 0.68;
+            vis.wheels.forEach((w, idx) => {
+                w.rotation.x -= (racer.speed * dt) / wheelRadius;
+                if (idx < 2) w.rotation.y = -steerInput * 0.35;
+            });
+
+            vis.flames.forEach(f => {
+                f.visible = boosting;
+                if (boosting) f.scale.y = 0.8 + Math.random() * 0.6;
+            });
+
+            animateDriverCharacter(vis.driverMesh, dt, steerInput, boosting, racer.roarAnimTimer);
+            if (racer.roarAnimTimer > 0) racer.roarAnimTimer -= dt;
+
+            checkTrackInteractions(racer, dt);
+
+            if (!racer.finished && racer.z <= -activeTrackLength) {
+                racer.finished = true;
+                if (racer.isPlayer) {
+                    finishRace(true);
+                } else if (gameState === 'RACING' && !GAME_CONFIG.kidFriendlyRubberBand) {
+                    finishRace(false);
+                }
+            }
+        }
+        function updateFriendlyRivalsAI(dt) {
+            if (!playerRacer) return;
+
+            aiRacers.forEach((rival, idx) => {
+                if (activeMode === 'arena') {
+                    updateArenaBuddyAI(rival, dt);
+                    return;
+                }
+
+                // Spread AI buddies cleanly across their own lanes so all 4 racers look awesome together!
+                const laneBase = rival.aiLaneOffset * 0.8;
+                const idealX = getTrackCenterX(rival.z) + laneBase + Math.sin(rival.z * 0.022 + idx * 2.1) * 3.2;
+                const steer = Math.max(-0.85, Math.min(0.85, (idealX - rival.x) * 0.16));
+
+                const baseMax = rival.vehicleType === 'monster' ? GAME_CONFIG.monsterTruckMaxSpeed : GAME_CONFIG.raceCarMaxSpeed;
+                if (GAME_CONFIG.kidFriendlyRubberBand) {
+                    const diff = playerRacer.z - rival.z; // Positive = Rival is ahead
+                    const nearFinish = -rival.z > activeTrackLength - 140;
+                    if (nearFinish && diff > -10) {
+                        rival.maxSpeed = Math.max(24, playerRacer.speed * (0.7 + idx * 0.04));
+                    } else if (diff > 20 + idx * 4) {
+                        rival.maxSpeed = baseMax * 0.72;
+                    } else if (diff < -24 - idx * 5) {
+                        rival.maxSpeed = baseMax * 1.15;
+                    } else {
+                        rival.maxSpeed = baseMax * (0.93 + idx * 0.02);
+                    }
+                }
+
+                updateRacerPhysics(rival, dt, steer, true, false, false);
+            });
+        }
+
+        function finishRace(playerWon) {
+            gameState = 'FINISHED';
+            SoundFX.playVictoryFanfare();
+
+            const pMeta = getDriverMeta(playerRacer.driverId);
+            const namePrefix = GAME_CONFIG.birthdayName
+                ? `HAPPY ${GAME_CONFIG.birthdayAge} BIRTHDAY, ${GAME_CONFIG.birthdayName.toUpperCase()}!`
+                : `HAPPY ${GAME_CONFIG.birthdayAge} BIRTHDAY!`;
+            document.getElementById('victory-bday-msg').textContent = `🎂 ${namePrefix} 🎉`;
+
+            const titleEl = document.getElementById('victory-title');
+            const subEl = document.getElementById('victory-sub');
+            const nextBtn = document.getElementById('btn-next-stage');
+
+            if (activeMode === 'arena') {
+                titleEl.textContent = `🔥 SMASH CHAMPION! 🦖`;
+                subEl.textContent = `${pMeta.name} & Sparky crushed ${arenaSmashCount} targets in the Monster Arena!`;
+            } else if (activeMode === 'canyon') {
+                titleEl.textContent = `🎂 MADE IT TO THE PARTY! 🏆`;
+                subEl.textContent = `Tink, Burdy, Fo Fum & Sparky all made it through the Canyon to celebrate!`;
+            } else {
+                titleEl.textContent = `🏆 ${pMeta.name.toUpperCase()} WINS! 🏆`;
+                subEl.textContent = `What an awesome race from Point A to Point B!`;
+            }
+
+            if (isAdventureFlow) {
+                if (currentStageIndex === 0) {
+                    nextBtn.textContent = '➡️ NEXT: DINO SMASH ARENA! 🔥🦖';
+                } else if (currentStageIndex === 1) {
+                    nextBtn.textContent = '➡️ NEXT: CANYON PARTY RACE! 🏜️🎂';
+                } else {
+                    nextBtn.textContent = '🎉 PLAY ADVENTURE AGAIN! 🏁';
+                }
+            } else {
+                nextBtn.textContent = '🏁 PLAY AGAIN!';
+            }
+
+            document.getElementById('victory-stars').textContent = starsCollected;
+            document.getElementById('victory-tricks').textContent = activeMode === 'arena' ? arenaSmashCount : tricksCount;
+
+            document.getElementById('hud-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.remove('hidden');
+
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    if (playerRacer && gameState === 'FINISHED') {
+                        spawnBirthdayFirework(playerRacer.visual.root.position);
+                    }
+                }, i * 320);
+            }
+        }
+
+        function checkTrackInteractions(racer, dt) {
+            // 1. Stars (player collects!)
+            if (racer.isPlayer) {
+                for (let i = 0; i < collectibleStars.length; i++) {
+                    const s = collectibleStars[i];
+                    if (s.collected) continue;
+                    const dx = racer.x - s.x;
+                    const dz = racer.z - s.z;
+                    if (dx * dx + dz * dz < 14.5) {
+                        s.collected = true;
+                        s.mesh.visible = false;
+                        starsCollected++;
+                        racer.boostFuel = Math.min(100, racer.boostFuel + 28);
+                        document.getElementById('hud-stars').textContent = starsCollected;
+                        SoundFX.playStar();
+                        spawnBurst(new THREE.Vector3(s.x, s.y, s.z), 0xfacc15, 10, 1.0);
+                    }
+                }
+            }
+
+            // 2. Speed Boost Pads
+            for (let i = 0; i < boostPads.length; i++) {
+                const pad = boostPads[i];
+                if (pad.cooldown > 0) pad.cooldown -= dt;
+                const dx = racer.x - pad.x;
+                const dz = racer.z - pad.z;
+                if (Math.abs(dx) < 4.2 && Math.abs(dz) < 5.2 && pad.cooldown <= 0) {
+                    pad.cooldown = 1.2;
+                    racer.boostTimer = 1.65;
+                    racer.boostFuel = 100;
+                    if (racer.isPlayer) {
+                        tricksCount++;
+                        SoundFX.playBoost();
+                        showBanner('⚡ ZOOM BOOST! ⚡', 800);
+                        spawnBurst(new THREE.Vector3(racer.x, racer.y + 1.2, racer.z), 0x38bdf8, 12, 1.1);
+                    }
+                }
+            }
+
+            // 3. Monster Truck Jump Ramps
+            if (racer.grounded) {
+                for (let i = 0; i < monsterRamps.length; i++) {
+                    const ramp = monsterRamps[i];
+                    if (Math.abs(racer.x - ramp.x) < ramp.width * 0.65 && Math.abs(racer.z - ramp.z) < 4.2) {
+                        racer.vy = 20 + racer.speed * 0.16;
+                        racer.grounded = false;
+                        if (racer.isPlayer) {
+                            tricksCount++;
+                            SoundFX.playJump();
+                            showBanner('🦖 BIG AIR!! 🦖', 850);
+                        }
+                    }
+                }
+            }
+
+            // 4. Monster Truck Smashable Crates!
+            for (let i = 0; i < smashCrates.length; i++) {
+                const c = smashCrates[i];
+                if (c.smashed) continue;
+                const dx = racer.x - c.x;
+                const dz = racer.z - c.z;
+                if (dx * dx + dz * dz < 14) {
+                    c.smashed = true;
+                    flyingDebris.push({
+                        mesh: c.mesh,
+                        vx: (dx > 0 ? -1 : 1) * (8 + Math.random() * 10) + (Math.random() - 0.5) * 6,
+                        vy: 14 + Math.random() * 10,
+                        vz: -racer.speed * 0.6 - Math.random() * 10,
+                        rx: (Math.random() - 0.5) * 14,
+                        ry: (Math.random() - 0.5) * 14,
+                        life: 1.8
+                    });
+                    if (racer.isPlayer) {
+                        tricksCount++;
+                        screenShake = 0.35;
+                        SoundFX.playSmash();
+                        spawnBurst(new THREE.Vector3(c.x, c.y, c.z), 0xf59e0b, 8, 1.0);
+                    }
+                }
+            }
+        }
+
+        /* ==========================================================================
+           INPUT SYSTEM: XBOX CONTROLLER + TILT-TO-TURN + WEST/EAST FINGER GAS
+           ========================================================================== */
+        function pollAllInputs(dt) {
+            if (roarCooldown > 0) roarCooldown -= dt;
+            if (menuNavCooldown > 0) menuNavCooldown -= dt;
+
+            // Smooth mobile tilt steering so driving feels steady & kid-friendly
+            tiltSmoothedSteer += (tiltRawSteer - tiltSmoothedSteer) * Math.min(1, dt * 11);
+
+            // 1. Keyboard Input
+            let steer = 0;
+            if (keys['ArrowLeft'] || keys['KeyA']) steer -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) steer += 1;
+
+            let gas = !!(keys['ArrowUp'] || keys['KeyW']);
+            let brake = !!(keys['ArrowDown'] || keys['KeyS']);
+            let turbo = !!(keys['Space']);
+            let roarTrigger = !!(keys['KeyH'] || keys['KeyE'] || keys['ShiftLeft'] || keys['ShiftRight']);
+
+            // 2. Mobile Tilt-to-Turn + Touch Input (West OR East Finger Gas!)
+            if (tiltSteerEnabled && tiltActive) {
+                steer += tiltSmoothedSteer;
+            }
+            if (touchInput.left) steer -= 1;
+            if (touchInput.right) steer += 1;
+            if (touchInput.gas || touchInput.gasWest || touchInput.gasEast) gas = true;
+            if (touchInput.turbo) turbo = true;
+
+            // 3. Xbox / Standard Gamepad API Support!
+            // Left Stick (or D-Pad) to Turn | A Button (or RT) for Gas | X/RB Turbo | Y/LB Roar
+            const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+            let activePad = null;
+            for (let i = 0; i < pads.length; i++) {
+                if (pads[i] && pads[i].connected) {
+                    activePad = pads[i];
+                    break;
+                }
+            }
+
+            if (activePad) {
+                if (!gamepadConnected) {
+                    gamepadConnected = true;
+                    document.getElementById('adv-gamepad-badge').classList.remove('hidden');
+                    document.getElementById('menu-gamepad-badge').classList.remove('hidden');
+                    document.getElementById('hud-gamepad-badge').classList.remove('hidden');
+                }
+
+                // Left Stick X (axis 0) with friendly deadzone
+                const stickX = activePad.axes[0] || 0;
+                if (Math.abs(stickX) > 0.18) {
+                    steer = Math.max(-1, Math.min(1, steer + stickX));
+                }
+
+                // D-Pad Left (14) & Right (15)
+                if (activePad.buttons[14] && activePad.buttons[14].pressed) steer = -1;
+                if (activePad.buttons[15] && activePad.buttons[15].pressed) steer = 1;
+
+                // Standard Xbox Mapping:
+                // 0 = A, 1 = B, 2 = X, 3 = Y, 4 = LB, 5 = RB, 6 = LT, 7 = RT
+                const btnA = activePad.buttons[0] && activePad.buttons[0].pressed;
+                const btnB = activePad.buttons[1] && activePad.buttons[1].pressed;
+                const btnX = activePad.buttons[2] && activePad.buttons[2].pressed;
+                const btnY = activePad.buttons[3] && activePad.buttons[3].pressed;
+                const btnLB = activePad.buttons[4] && activePad.buttons[4].pressed;
+                const btnRB = activePad.buttons[5] && activePad.buttons[5].pressed;
+                const trigLT = activePad.buttons[6] && activePad.buttons[6].value > 0.2;
+                const trigRT = activePad.buttons[7] && activePad.buttons[7].value > 0.2;
+
+                const justPressed = (idx, isDown) => {
+                    const was = !!prevGamepadButtons[idx];
+                    prevGamepadButtons[idx] = isDown;
+                    return isDown && !was;
+                };
+
+                const aJust = justPressed(0, btnA);
+                const bJust = justPressed(1, btnB);
+                const yJust = justPressed(3, btnY);
+                const lbJust = justPressed(4, btnLB);
+                const rbJust = justPressed(5, btnRB);
+
+                if (gameState === 'MENU') {
+                    if (aJust) {
+                        if (isAdventureFlow) startAdventureFromStage(0);
+                        else startFreePickStage();
+                    } else if (!isAdventureFlow && (rbJust || lbJust)) {
+                        const modes = ['race', 'arena', 'canyon'];
+                        setMode(modes[(modes.indexOf(selectedMode) + 1) % modes.length]);
+                    } else if (!isAdventureFlow && menuNavCooldown <= 0 && Math.abs(steer) > 0.6) {
+                        menuNavCooldown = 0.28;
+                        if (selectedMode === 'arena') setMonster(selectedMonster === 'fofum' ? 'sparky' : 'fofum');
+                        else setDriver(selectedDriver === 'tink' ? 'burdy' : 'tink');
+                    } else if (!isAdventureFlow && yJust && selectedMode !== 'arena') {
+                        setCar(selectedCar === 'racecar' ? 'muscle' : 'racecar');
+                    }
+                } else if (gameState === 'FINISHED') {
+                    if (aJust) handleNextStageButton();
+                    else if (bJust) returnToGarage();
+                } else {
+                    if (trigRT || btnA) gas = true;
+                    if (trigLT || btnB) brake = true;
+                    if (btnX || btnRB) turbo = true;
+                    if (yJust || lbJust) roarTrigger = true;
+                }
+            }
+
+            input.steer = Math.max(-1, Math.min(1, steer));
+            input.gas = gas || (autoGas && !brake);
+            input.brake = brake;
+            input.turbo = turbo;
+
+            if (roarTrigger && gameState === 'RACING') {
+                triggerPlayerRoar();
+            }
+        }
+
+        /* ==========================================================================
+           HUD & CAMERA UPDATES
+           ========================================================================== */
+        function updateHUD() {
+            if (!playerRacer) return;
+
+            if (activeMode === 'arena') {
+                const pct = Math.min(100, (arenaSmashCount / GAME_CONFIG.arenaSmashGoal) * 100);
+                document.getElementById('progress-fill').style.width = `${pct}%`;
+                document.getElementById('hud-place').textContent = `💥 ${arenaSmashCount} / ${GAME_CONFIG.arenaSmashGoal} Crushed!`;
+            } else {
+                const pPct = Math.max(0, Math.min(100, (-playerRacer.z / activeTrackLength) * 100));
+                document.getElementById('progress-fill').style.width = `${pPct}%`;
+                document.getElementById('pin-player').style.left = `${pPct}%`;
+
+                let rank = 1;
+                const pinIds = ['pin-rival-1', 'pin-rival-2', 'pin-rival-3'];
+                aiRacers.forEach((rv, i) => {
+                    const rPct = Math.max(0, Math.min(100, (-rv.z / activeTrackLength) * 100));
+                    const el = document.getElementById(pinIds[i]);
+                    if (el) el.style.left = `${rPct}%`;
+                    if (rv.z < playerRacer.z) rank++;
+                });
+
+                const placeText = rank === 1 ? '🥇 1st Place!'
+                    : rank === 2 ? '🥈 2nd — Catch Up!'
+                    : rank === 3 ? '🥉 3rd — Hit Turbo!'
+                    : '🔥 4th — Zoom Ahead!';
+                document.getElementById('hud-place').textContent = placeText;
+            }
+
+            document.getElementById('boost-bar-fill').style.width = `${Math.round(playerRacer.boostFuel)}%`;
+
+            // Update mini Tilt Wheel level bubble if visible
+            const tiltDot = document.getElementById('tilt-level-dot');
+            if (tiltDot) {
+                const clamped = Math.max(-1, Math.min(1, tiltSmoothedSteer));
+                tiltDot.style.left = `${50 + clamped * 44}%`;
+            }
+        }
+
+        function updateCamera(dt) {
+            if (!camera) return;
+
+            if (gameState === 'MENU') {
+                if (!isDraggingCamera) {
+                    camOrbitYaw += dt * 0.25;
+                }
+                const dist = isAdventureFlow ? 21.5 : (selectedMode === 'arena' ? 14.0 : 11.2);
+                const lookY = isAdventureFlow ? 1.8 : (selectedMode === 'arena' ? 2.4 : 1.5);
+                const camY = (isAdventureFlow ? 6.2 : 4.2) + camOrbitPitch * (isAdventureFlow ? 10 : 6);
+
+                camera.position.set(
+                    Math.sin(camOrbitYaw) * dist,
+                    camY,
+                    Math.cos(camOrbitYaw) * dist
+                );
+                camera.lookAt(0, lookY, 0);
+
+                if (dirLight) {
+                    dirLight.position.set(20, 42, 22);
+                    dirLight.target.position.set(0, 0, 0);
+                }
+                return;
+            }
+
+            if (!playerRacer) return;
+
+            if (gameState === 'FINISHED') {
+                if (!isDraggingCamera) {
+                    camOrbitYaw += dt * 0.65;
+                }
+                const dist = playerRacer.vehicleType === 'monster' ? 16.5 : 13.0;
+                const targetPos = new THREE.Vector3(
+                    playerRacer.x + Math.sin(camOrbitYaw) * dist,
+                    playerRacer.y + 6.5 + camOrbitPitch * 6,
+                    playerRacer.z + Math.cos(camOrbitYaw) * dist
+                );
+                camera.position.lerp(targetPos, Math.min(1, dt * 4));
+                camera.lookAt(playerRacer.x, playerRacer.y + 2.5, playerRacer.z);
+                return;
+            }
+
+            // Smooth Follow Camera during COUNTDOWN & RACING
+            let desiredPos;
+            let lookTarget;
+
+            if (activeMode === 'arena') {
+                // 360° Arena Chase Cam aligned behind the Monster Truck's heading
+                const camAngle = playerRacer.heading + gameplayOrbitYaw;
+                const dist = 17.5;
+                const height = 8.8;
+                desiredPos = new THREE.Vector3(
+                    playerRacer.x + Math.sin(camAngle) * dist,
+                    playerRacer.y + height,
+                    playerRacer.z + Math.cos(camAngle) * dist
+                );
+                lookTarget = new THREE.Vector3(
+                    playerRacer.x - Math.sin(playerRacer.heading) * 6.5,
+                    playerRacer.y + 3.2,
+                    playerRacer.z - Math.cos(playerRacer.heading) * 6.5
+                );
+            } else {
+                // Point A -> Point B Track Chase Cam (Speedway & Canyon)
+                const isMonster = playerRacer.vehicleType === 'monster';
+                const dist = isMonster ? 15.8 : 12.2;
+                const height = isMonster ? 7.8 : 5.6;
+                desiredPos = new THREE.Vector3(
+                    playerRacer.x + Math.sin(gameplayOrbitYaw) * dist,
+                    playerRacer.y + height,
+                    playerRacer.z + Math.cos(gameplayOrbitYaw) * dist
+                );
+                const aheadZ = playerRacer.z - 20;
+                const aheadX = playerRacer.x * 0.8 + getTrackCenterX(aheadZ) * 0.2;
+                lookTarget = new THREE.Vector3(
+                    aheadX,
+                    playerRacer.y + (isMonster ? 3.1 : 2.1),
+                    aheadZ
+                );
+            }
+
+            // Smooth follow lerp
+            const lerpAlpha = Math.min(1, dt * (gameState === 'COUNTDOWN' ? 6 : 8.5));
+            camera.position.lerp(desiredPos, lerpAlpha);
+
+            // Apply fun kid-friendly impact shake (crushes, landings, barrels!)
+            if (screenShake > 0) {
+                camera.position.x += (Math.random() - 0.5) * screenShake * 1.4;
+                camera.position.y += (Math.random() - 0.5) * screenShake * 1.4;
+                screenShake = Math.max(0, screenShake - dt * 1.8);
+            }
+
+            camera.lookAt(lookTarget);
+
+            // Keep directional shadows centered on the player as they race down the track
+            if (dirLight) {
+                dirLight.position.set(playerRacer.x + 20, playerRacer.y + 42, playerRacer.z + 22);
+                dirLight.target.position.set(playerRacer.x, playerRacer.y, playerRacer.z);
+            }
+        }
+
+        /* ==========================================================================
+           MAIN ANIMATION LOOP
+           ========================================================================== */
+        let fireworkTimer = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, clock.getDelta());
+
+            pollAllInputs(dt);
+
+            if (gameState === 'MENU') {
+                garagePreviewRacers.forEach((r, idx) => {
+                    r.bodyPivot.position.y = Math.sin(clock.elapsedTime * 5 + idx) * 0.05;
+                    animateDriverCharacter(r.driverMesh, dt, Math.sin(clock.elapsedTime * 1.5 + idx) * 0.3, false, 0);
+                });
+                updateFX(dt);
+            } else if (gameState === 'COUNTDOWN') {
+                countdownTimer -= dt;
+                const cInt = Math.ceil(countdownTimer);
+                if (cInt !== lastCountdownInt && cInt > 0 && cInt <= 3) {
+                    lastCountdownInt = cInt;
+                    showBanner(cInt === 3 ? '3...' : cInt === 2 ? '2...' : '1...', 850);
+                    SoundFX.playCountdown(false);
+                }
+                if (playerRacer) animateDriverCharacter(playerRacer.visual.driverMesh, dt, 0, false, 0);
+                aiRacers.forEach(rv => animateDriverCharacter(rv.visual.driverMesh, dt, 0, false, 0));
+                updateFX(dt);
+
+                if (countdownTimer <= 0) {
+                    gameState = 'RACING';
+                    showBanner(activeMode === 'arena' ? '🔥 SMASH TIME!! 🦖' : activeMode === 'canyon' ? '🎂 RACE TO THE PARTY!! 🏁' : '🏁 GO!! 🏁', 1000);
+                    SoundFX.playCountdown(true);
+                }
+            } else if (gameState === 'RACING') {
+                raceElapsedTime += dt;
+                if (activeMode === 'arena') {
+                    updateArenaRacerPhysics(playerRacer, dt, input.steer, input.gas, input.brake, input.turbo);
+                } else {
+                    updateRacerPhysics(playerRacer, dt, input.steer, input.gas, input.brake, input.turbo);
+                }
+                updateFriendlyRivalsAI(dt);
+                updateFX(dt);
+                updateHUD();
+            } else if (gameState === 'FINISHED') {
+                if (playerRacer) {
+                    if (activeMode === 'arena') updateArenaRacerPhysics(playerRacer, dt, 0.2, false, true, false);
+                    else updateRacerPhysics(playerRacer, dt, 0, false, true, false);
+                }
+                aiRacers.forEach(rv => {
+                    if (activeMode === 'arena') updateArenaRacerPhysics(rv, dt, 0, false, true, false);
+                    else updateRacerPhysics(rv, dt, 0, false, true, false);
+                });
+                updateFX(dt);
+
+                fireworkTimer -= dt;
+                if (fireworkTimer <= 0 && playerRacer) {
+                    fireworkTimer = 0.85;
+                    spawnBirthdayFirework(playerRacer.visual.root.position);
+                }
+            }
+
+            updateCamera(dt);
+            renderer.render(scene, camera);
+        }
+
+        /* ==========================================================================
+           UI WIRING & RESPONSIVE EVENT HANDLERS
+           ========================================================================== */
+        function syncMenuModeUI() {
+            document.getElementById('adventure-dock').classList.toggle('hidden', !isAdventureFlow);
+            document.getElementById('garage-dock').classList.toggle('hidden', isAdventureFlow);
+            document.getElementById('btn-dad-freepick').textContent = isAdventureFlow ? '⚙️ Dad: Free Pick' : '✨ Kid Adventure Flow';
+        }
+
+        function setMode(mode) {
+            selectedMode = mode;
+            document.getElementById('tab-race').classList.toggle('active', mode === 'race');
+            document.getElementById('tab-arena').classList.toggle('active', mode === 'arena');
+            document.getElementById('tab-canyon').classList.toggle('active', mode === 'canyon');
+            document.getElementById('race-pickers').classList.toggle('hidden', mode === 'arena');
+            document.getElementById('monster-pickers').classList.toggle('hidden', mode !== 'arena');
+            SoundFX.playCharacterVoice(mode === 'arena' ? selectedMonster : selectedDriver);
+            buildGarageShowcase();
+        }
+
+        function setDriver(driver) {
+            selectedDriver = driver;
+            document.getElementById('pick-driver-tink').classList.toggle('selected', driver === 'tink');
+            document.getElementById('pick-driver-burdy').classList.toggle('selected', driver === 'burdy');
+            SoundFX.playCharacterVoice(driver);
+            buildGarageShowcase();
+        }
+
+        function setCar(car) {
+            selectedCar = car;
+            document.getElementById('pick-car-racecar').classList.toggle('selected', car === 'racecar');
+            document.getElementById('pick-car-muscle').classList.toggle('selected', car === 'muscle');
+            SoundFX.playStar();
+            buildGarageShowcase();
+        }
+
+        function setMonster(dino) {
+            selectedMonster = dino;
+            document.getElementById('pick-monster-fofum').classList.toggle('selected', dino === 'fofum');
+            document.getElementById('pick-monster-sparky').classList.toggle('selected', dino === 'sparky');
+            SoundFX.playCharacterVoice(dino);
+            buildGarageShowcase();
+        }
+
+        function handleNextStageButton() {
+            if (isAdventureFlow) {
+                startAdventureFromStage(currentStageIndex + 1);
+            } else {
+                startFreePickStage();
+            }
+        }
+
+        function syncOptionButtons() {
+            const autoLabel = `🚀 Auto-Gas: ${autoGas ? 'ON' : 'OFF'}`;
+            const tiltLabel = `📱 Tilt Turn: ${tiltSteerEnabled ? 'ON' : 'OFF'}`;
+            const sndLabel = soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+            document.getElementById('btn-adv-autogas').textContent = autoLabel;
+            document.getElementById('btn-menu-autogas').textContent = autoLabel;
+            document.getElementById('btn-hud-autogas').textContent = `🚀 Auto: ${autoGas ? 'ON' : 'OFF'}`;
+            document.getElementById('btn-adv-tilt').textContent = tiltLabel;
+            document.getElementById('btn-menu-tilt').textContent = tiltLabel;
+            document.getElementById('btn-hud-tilt').textContent = `📱 Tilt: ${tiltSteerEnabled ? 'ON' : 'OFF'}`;
+            document.getElementById('btn-adv-sound').textContent = sndLabel;
+            document.getElementById('btn-menu-sound').textContent = sndLabel;
+            document.getElementById('btn-hud-sound').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        function updateTouchControlsVisibility() {
+            const leftPad = document.getElementById('touch-left');
+            const rightPad = document.getElementById('touch-right');
+            const gasWest = document.getElementById('gas-zone-west');
+            const gasEast = document.getElementById('gas-zone-east');
+            const gasBtn = document.getElementById('btn-gas');
+            const tiltPill = document.getElementById('tilt-hud-pill');
+
+            // When touch controls are active:
+            // - Tilt ON: Show West & East finger-gas edge zones + Tilt Wheel indicator (hide arrow buttons & duplicate round gas button!)
+            // - Tilt OFF: Show classic Left/Right arrow buttons + round GO pedal (hide West/East edge zones)
+            const useTiltLayout = showTouchControls && tiltSteerEnabled;
+
+            gasWest.classList.toggle('hidden', !useTiltLayout);
+            gasEast.classList.toggle('hidden', !useTiltLayout);
+            tiltPill.classList.toggle('hidden', !useTiltLayout);
+
+            leftPad.classList.toggle('hidden', !showTouchControls || useTiltLayout);
+            rightPad.classList.toggle('hidden', !showTouchControls);
+            gasBtn.classList.toggle('hidden', useTiltLayout);
+        }
+
+        function bindHoldButton(elementId, onChange) {
+            const el = document.getElementById(elementId);
+            const setPressed = (state, e) => {
+                if (e) e.preventDefault();
+                el.classList.toggle('pressed', state);
+                onChange(state);
+            };
+            el.addEventListener('pointerdown', (e) => { SoundFX.init(); setPressed(true, e); });
+            el.addEventListener('pointerup', (e) => setPressed(false, e));
+            el.addEventListener('pointerleave', (e) => setPressed(false, e));
+            el.addEventListener('pointercancel', (e) => setPressed(false, e));
+        }
+
+        function wireUI() {
+            // Apply Personalized Birthday Banner from GAME_CONFIG
+            const heading = document.getElementById('title-heading');
+            if (GAME_CONFIG.birthdayName) {
+                heading.textContent = `🎂 HAPPY ${GAME_CONFIG.birthdayAge} BIRTHDAY, ${GAME_CONFIG.birthdayName.toUpperCase()}! 🏁`;
+            } else {
+                heading.textContent = `🎂 HAPPY ${GAME_CONFIG.birthdayAge} BIRTHDAY ADVENTURE! 🏁`;
+            }
+
+            // Auto-enable Touch UI (West/East Finger Gas + Tilt) on phones & tablets
+            showTouchControls = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            syncMenuModeUI();
+            syncOptionButtons();
+            updateTouchControlsVisibility();
+
+            // Discreet Dad Corner Button to toggle between Kid Adventure Flow & Free-Pick Garage
+            document.getElementById('btn-dad-freepick').addEventListener('click', () => {
+                isAdventureFlow = !isAdventureFlow;
+                syncMenuModeUI();
+                buildGarageShowcase();
+            });
+
+            // Adventure Flow & Free-Pick Launch Buttons (also request iOS Tilt Sensor permission on tap!)
+            document.getElementById('btn-start-adventure').addEventListener('click', () => {
+                if (tiltSteerEnabled) enableTiltSensor();
+                startAdventureFromStage(0);
+            });
+            document.getElementById('btn-start-race').addEventListener('click', () => {
+                if (tiltSteerEnabled) enableTiltSensor();
+                startFreePickStage();
+            });
+            document.getElementById('btn-next-stage').addEventListener('click', handleNextStageButton);
+            document.getElementById('btn-back-garage').addEventListener('click', returnToGarage);
+            document.getElementById('btn-victory-garage').addEventListener('click', returnToGarage);
+
+            // Garage Mode & Pickers
+            document.getElementById('tab-race').addEventListener('click', () => setMode('race'));
+            document.getElementById('tab-arena').addEventListener('click', () => setMode('arena'));
+            document.getElementById('tab-canyon').addEventListener('click', () => setMode('canyon'));
+            document.getElementById('pick-driver-tink').addEventListener('click', () => setDriver('tink'));
+            document.getElementById('pick-driver-burdy').addEventListener('click', () => setDriver('burdy'));
+            document.getElementById('pick-car-racecar').addEventListener('click', () => setCar('racecar'));
+            document.getElementById('pick-car-muscle').addEventListener('click', () => setCar('muscle'));
+            document.getElementById('pick-monster-fofum').addEventListener('click', () => setMonster('fofum'));
+            document.getElementById('pick-monster-sparky').addEventListener('click', () => setMonster('sparky'));
+
+            // Auto-Gas, Tilt Turn, Sound, & Touch Toggle buttons
+            const toggleAutoGas = () => { autoGas = !autoGas; syncOptionButtons(); };
+            const toggleTilt = () => {
+                tiltSteerEnabled = !tiltSteerEnabled;
+                if (tiltSteerEnabled) enableTiltSensor();
+                syncOptionButtons();
+                updateTouchControlsVisibility();
+            };
+            const toggleSound = () => { soundEnabled = !soundEnabled; syncOptionButtons(); };
+            document.getElementById('btn-adv-autogas').addEventListener('click', toggleAutoGas);
+            document.getElementById('btn-menu-autogas').addEventListener('click', toggleAutoGas);
+            document.getElementById('btn-hud-autogas').addEventListener('click', toggleAutoGas);
+            document.getElementById('btn-adv-tilt').addEventListener('click', toggleTilt);
+            document.getElementById('btn-menu-tilt').addEventListener('click', toggleTilt);
+            document.getElementById('btn-hud-tilt').addEventListener('click', toggleTilt);
+            document.getElementById('btn-adv-sound').addEventListener('click', toggleSound);
+            document.getElementById('btn-menu-sound').addEventListener('click', toggleSound);
+            document.getElementById('btn-hud-sound').addEventListener('click', toggleSound);
+            document.getElementById('btn-hud-touch').addEventListener('click', () => {
+                showTouchControls = !showTouchControls;
+                if (showTouchControls && tiltSteerEnabled) enableTiltSensor();
+                updateTouchControlsVisibility();
+            });
+
+            // Mobile Multi-Touch Driving Buttons + Landscape West/East Gas Zones
+            bindHoldButton('btn-left', v => touchInput.left = v);
+            bindHoldButton('btn-right', v => touchInput.right = v);
+            bindHoldButton('btn-gas', v => touchInput.gas = v);
+            bindHoldButton('gas-zone-west', v => touchInput.gasWest = v);
+            bindHoldButton('gas-zone-east', v => touchInput.gasEast = v);
+            bindHoldButton('btn-turbo', v => touchInput.turbo = v);
+
+            const roarBtn = document.getElementById('btn-roar');
+            roarBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                roarBtn.classList.add('pressed');
+                triggerPlayerRoar();
+            });
+            roarBtn.addEventListener('pointerup', () => roarBtn.classList.remove('pressed'));
+            roarBtn.addEventListener('pointerleave', () => roarBtn.classList.remove('pressed'));
+
+            // Keyboard listeners
+            window.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                if (e.code === 'Space' && gameState === 'RACING') e.preventDefault();
+                if (e.code === 'Enter' && gameState === 'MENU') {
+                    if (isAdventureFlow) startAdventureFromStage(0);
+                    else startFreePickStage();
+                } else if (e.code === 'Enter' && gameState === 'FINISHED') {
+                    handleNextStageButton();
+                }
+            });
+            window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+            // Gamepad connect/disconnect listeners
+            window.addEventListener('gamepadconnected', () => {
+                gamepadConnected = true;
+                document.getElementById('adv-gamepad-badge').classList.remove('hidden');
+                document.getElementById('menu-gamepad-badge').classList.remove('hidden');
+                document.getElementById('hud-gamepad-badge').classList.remove('hidden');
+            });
+            window.addEventListener('gamepaddisconnected', () => {
+                gamepadConnected = false;
+                document.getElementById('adv-gamepad-badge').classList.add('hidden');
+                document.getElementById('menu-gamepad-badge').classList.add('hidden');
+                document.getElementById('hud-gamepad-badge').classList.add('hidden');
+            });
+
+            // Mouse / Pointer Drag Camera Orbit on the 3D Canvas!
+            const canvas = document.getElementById('game-canvas');
+            canvas.addEventListener('mousedown', (e) => {
+                isDraggingCamera = true;
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { isDraggingCamera = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCamera) return;
+                const dx = e.clientX - lastPointerX;
+                const dy = e.clientY - lastPointerY;
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+
+                if (gameState === 'MENU' || gameState === 'FINISHED') {
+                    camOrbitYaw -= dx * 0.01;
+                    camOrbitPitch = Math.max(-0.15, Math.min(0.65, camOrbitPitch + dy * 0.005));
+                } else {
+                    gameplayOrbitYaw = Math.max(-1.2, Math.min(1.2, gameplayOrbitYaw - dx * 0.008));
+                }
+            });
+
+            // Touch swipe on canvas to spin the 3D garage preview!
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDraggingCamera = true;
+                    lastPointerX = e.touches[0].clientX;
+                    lastPointerY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchend', () => { isDraggingCamera = false; }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                if (!isDraggingCamera || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - lastPointerX;
+                lastPointerX = e.touches[0].clientX;
+                if (gameState === 'MENU' || gameState === 'FINISHED') {
+                    camOrbitYaw -= dx * 0.012;
+                }
+            }, { passive: true });
+
+            // Responsive Canvas Resize
+            window.addEventListener('resize', handleResize);
+        }
+
+        function handleResize() {
+            if (!renderer || !camera) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        /* ==========================================================================
+           INITIALIZATION ON WINDOW LOAD
+           ========================================================================== */
+        window.onload = function () {
+            try {
+                const canvas = document.getElementById('game-canvas');
+                scene = new THREE.Scene();
+                clock = new THREE.Clock();
+
+                camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 600);
+
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                // Bright Cheerful Lighting
+                hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.85);
+                scene.add(hemiLight);
+
+                dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+                dirLight.position.set(20, 42, 22);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 1024;
+                dirLight.shadow.mapSize.height = 1024;
+                dirLight.shadow.camera.near = 5;
+                dirLight.shadow.camera.far = 140;
+                const d = 40;
+                dirLight.shadow.camera.left = -d;
+                dirLight.shadow.camera.right = d;
+                dirLight.shadow.camera.top = d;
+                dirLight.shadow.camera.bottom = -d;
+                scene.add(dirLight);
+                scene.add(dirLight.target);
+
+                wireUI();
+                buildGarageShowcase();
+                animate();
+            } catch (err) {
+                console.error('Failed to start 3D Birthday Racers:', err);
+            }
+        };
+    </script>
+</body>
+</html>
